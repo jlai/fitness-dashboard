@@ -259,6 +259,30 @@ export const dateFormatAtomEffect = atomEffect((get) => {
 export const whatsNewSeenAtom =
   createOptionalSettingsFieldAtom<string>("whatsNewSeen");
 
+export const backgroundColorAtom =
+  createOptionalSettingsFieldAtom<string>("backgroundColor");
+
+export const backgroundTransparentCenterAtom = createOptionalSettingsFieldAtom<
+  "dashboard" | "all"
+>("backgroundTransparentCenter");
+
+export const backgroundImageAtom =
+  createOptionalSettingsFieldAtom<string>("backgroundImage");
+
+export const backgroundImageBlurAtom = createOptionalSettingsFieldAtom<number>(
+  "backgroundImageBlur",
+);
+
+export const backgroundImageLightenAtom =
+  createOptionalSettingsFieldAtom<number>("backgroundImageLighten");
+
+export const backgroundImageGrayscaleAtom =
+  createOptionalSettingsFieldAtom<number>("backgroundImageGrayscale");
+
+export const backgroundImageSepiaAtom = createOptionalSettingsFieldAtom<number>(
+  "backgroundImageSepia",
+);
+
 export const numberFormatPatternAtom = createOptionalSettingsFieldAtom<string>(
   "numberFormatPattern",
 );

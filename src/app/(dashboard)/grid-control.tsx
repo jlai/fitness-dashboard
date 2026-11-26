@@ -16,7 +16,7 @@ export default function GridControlBar() {
   const [editingGrid, setEditingGrid] = useAtom(editingGridAtom);
 
   return (
-    <HeaderBar>
+    <HeaderBar className="grid-control-bar">
       <DayNavigator
         selectedDay={selectedDay}
         onSelectDay={setSelectedDay}

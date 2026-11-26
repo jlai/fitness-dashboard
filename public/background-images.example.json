@@ -1,0 +1,9 @@
+[
+  {
+    "id": "example",
+    "title": "Example",
+    "url": "https://images.example.com/example.jpg",
+    "thumbnailUrl": "https://images.example.com/example-thumb.jpg",
+    "tags": ["nature", "calm"]
+  }
+]

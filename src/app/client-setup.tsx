@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo } from "react";
-import { ThemeProvider, useMediaQuery } from "@mui/material";
+import { ThemeProvider } from "@mui/material";
 import { LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { ConfirmProvider } from "material-ui-confirm";
@@ -31,6 +31,7 @@ import {
   numberFormatAtomEffect,
 } from "@/storage/settings";
 
+import { AppearanceEffect, useAppearanceColor } from "./appearance";
 import { buildTheme } from "./theme";
 
 const queryClient = new QueryClient({
@@ -57,6 +58,7 @@ function Setup({ children }: { children: React.ReactNode }) {
     <React.Fragment key={`key-{pageRefreshKey}`}>
       <GoogleOpenIdAutomaticSignIn />
       <FitbitMigrationLoginRedirect />
+      <AppearanceEffect />
       {children}
     </React.Fragment>
   );
@@ -69,11 +71,8 @@ export default function ClientSideSetup({
   children: React.ReactNode;
   nonce?: string;
 }) {
-  const prefersDarkMode = useMediaQuery("(prefers-color-scheme: dark)");
-  const theme = useMemo(
-    () => buildTheme(prefersDarkMode ? "dark" : "light"),
-    [prefersDarkMode],
-  );
+  const { mode } = useAppearanceColor();
+  const theme = useMemo(() => buildTheme(mode), [mode]);
   // Keep the document nonce from the first paint. Client navigations can
   // receive a new x-nonce on RSC requests, but the document CSP does not change.
   const documentNonce = React.useRef(nonce).current;

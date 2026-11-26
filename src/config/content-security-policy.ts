@@ -11,6 +11,22 @@ function extraScriptSrc() {
     .filter(isAllowedScriptSrcUrl);
 }
 
+function extraImgSrc() {
+  return (process.env.NEXT_PUBLIC_CSP_EXTRA_IMG_SRC ?? "")
+    .split(/\s+/)
+    .filter(isAllowedScriptSrcUrl);
+}
+
+/** Origin of the background images .json file, if it is hosted elsewhere. */
+function backgroundImagesOrigin() {
+  const value = process.env.NEXT_PUBLIC_BACKGROUND_IMAGES_URL?.trim();
+  if (!value || !isAllowedScriptSrcUrl(value)) {
+    return undefined;
+  }
+
+  return new URL(value).origin;
+}
+
 function isAllowedScriptSrcUrl(value: string) {
   if (!value || /[;,'"\\]/.test(value)) {
     return false;
@@ -99,12 +115,14 @@ export function buildContentSecurityPolicy(nonce?: string) {
       "data:",
       "https://tile.openstreetmap.org",
       "https://*.tile.opentopomap.org",
+      ...extraImgSrc(),
     ],
     "frame-src": ["self", "https://accounts.google.com/gsi/"],
     "frame-ancestors": ["none"],
     "connect-src": [
       "self",
       googleHealthApiUrl(),
+      backgroundImagesOrigin(),
       "https://www.googleapis.com",
       "https://accounts.google.com/gsi/",
       "https://oauth2.googleapis.com",

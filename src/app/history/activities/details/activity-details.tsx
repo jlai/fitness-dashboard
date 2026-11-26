@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Box,
   Button,
   Stack,
   ToggleButton,
@@ -80,7 +81,15 @@ function ActivityOverview({
   const activityIcon = activityTypeId && ACTIVITY_ICONS[activityTypeId];
 
   return (
-    <div className="bg-slate-100 dark:bg-inherit border-b-2 border-b-slate-200 dark:border-b-slate-800">
+    <Box
+      sx={{
+        bgcolor: (theme) =>
+          theme.palette.mode === "dark" ? "transparent" : "#f1f5f9",
+        borderBottom: 2,
+        borderColor: (theme) =>
+          theme.palette.mode === "dark" ? "#1e293b" : "#e2e8f0",
+      }}
+    >
       <HeaderBar marginBlock={1} marginInline={2}>
         {activityIcon && React.createElement(activityIcon)}
         <Typography variant="h6">{activityName}</Typography>
@@ -110,7 +119,7 @@ function ActivityOverview({
           TCX
         </Button>
       </HeaderBar>
-    </div>
+    </Box>
   );
 }
 

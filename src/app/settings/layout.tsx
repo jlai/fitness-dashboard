@@ -12,6 +12,7 @@ import {
   BuildOutlined as AdvancedIcon,
   DeveloperModeOutlined as DeveloperIcon,
   FlagOutlined as GoalsIcon,
+  PaletteOutlined as AppearanceIcon,
   PublicOutlined as LocaleIcon,
   RestaurantOutlined as NutritionIcon,
 } from "@mui/icons-material";
@@ -41,6 +42,12 @@ const BASE_NAV_ITEMS: ReadonlyArray<SettingsNavItem> = [
     label: "Locale",
     icon: <LocaleIcon />,
     match: (pathname: string) => pathname.startsWith("/settings/locale"),
+  },
+  {
+    href: "/settings/appearance",
+    label: "Appearance",
+    icon: <AppearanceIcon />,
+    match: (pathname: string) => pathname.startsWith("/settings/appearance"),
   },
   {
     href: "/settings/nutrition",

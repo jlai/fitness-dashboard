@@ -38,7 +38,10 @@ export default async function RootPageLayout({
               <main>
                 <ErrorBoundary>
                   <Suspense>
-                    <Container maxWidth="lg" className="px-0 sm:px-6">
+                    <Container
+                      maxWidth="lg"
+                      className="app-content px-0 pt-2 sm:px-6 sm:pt-6"
+                    >
                       {children}
                     </Container>
                   </Suspense>

@@ -49,9 +49,7 @@ function NavLink({
 
 function SiteBranding({ className = "" }: { className: string }) {
   return (
-    <div
-      className={`hidden md:flex flex-row items-center text-gray-500 dark:text-inherit ${className}`}
-    >
+    <div className={`hidden md:flex flex-row items-center ${className}`}>
       <div>
         <div className={`${poppins.className} text-3xl`}>{WEBSITE_NAME}</div>
         <div className={`${poppins.className} text-sm text-end`}>
@@ -81,13 +79,17 @@ export default function Header() {
         position="static"
         sx={{
           boxShadow: 0,
-          bgcolor: "#fcfcff",
+          // Follows the MUI color mode (which may differ from the OS setting)
+          bgcolor: (theme) =>
+            theme.palette.mode === "dark" ? "#121212" : "#fcfcff",
+          color: (theme) =>
+            theme.palette.mode === "dark" ? "inherit" : "rgb(107 114 128)",
           paddingBlock: 2,
         }}
-        className="mb-2 sm:mb-6 bg-[#fcfcff] dark:bg-inherit"
+        className="app-header"
       >
         <Container maxWidth="lg">
-          <div className="flex flex-row items-center gap-x-2 text-gray-500 dark:text-inherit">
+          <div className="flex flex-row items-center gap-x-2">
             <SiteBranding className="flex-1" />
             <div className="flex flex-row flex-1 items-center md:gap-x-2 md:mx-4">
               <NavLink href="/" icon={<DashboardIcon />}>

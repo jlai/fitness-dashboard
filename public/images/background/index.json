@@ -1,0 +1,72 @@
+[
+  {
+    "id": "modern-gym",
+    "url": "/images/background/unsplash-modern-gym-with-treadmills-and-large-windows-uYnHRrm63uo.jpg",
+    "title": "Modern gym",
+    "credit": "Aalo Lens",
+    "sourceUrl": "https://unsplash.com/photos/modern-gym-with-treadmills-and-large-windows-uYnHRrm63uo",
+    "tags": [
+      "gym",
+      "fitness"
+    ]
+  },
+  {
+    "id": "lago-di-braies",
+    "url": "/images/background/unsplash-body-of-water-surrounded-by-pine-trees-during-daytime-ESkw2ayO2As.jpg",
+    "title": "Lago di Braies",
+    "credit": "Luca Bravo",
+    "sourceUrl": "https://unsplash.com/photos/body-of-water-surrounded-by-pine-trees-during-daytime-ESkw2ayO2As",
+    "tags": [
+      "nature",
+      "water"
+    ]
+  },
+  {
+    "id": "kanazawa-canal",
+    "url": "/images/background/unsplash-a-river-running-through-a-lush-green-forest-pXwCHAvp5l4.jpg",
+    "title": "Kanazawa Canal",
+    "credit": "Bruna Santos",
+    "sourceUrl": "https://unsplash.com/photos/a-river-running-through-a-lush-green-forest-pXwCHAvp5l4",
+    "tags": [
+      "river",
+      "forest",
+      "nature"
+    ]
+  },
+  {
+    "id": "cats-garden",
+    "url": "/images/background/unsplash-two-cats-in-a-lush-green-garden-setting-1R_NXT78cwY.jpg",
+    "title": "Two cats",
+    "credit": "Declan Sun",
+    "sourceUrl": "https://unsplash.com/photos/two-cats-in-a-lush-green-garden-setting-1R_NXT78cwY",
+    "tags": [
+      "cats",
+      "animals",
+      "garden"
+    ]
+  },
+  {
+    "id": "dublin-street-bicycle",
+    "url": "/images/background/unsplash-black-mountain-bike-parked-near-the-road-AoSAOV2Vtro.jpg",
+    "title": "Bicycle in Dublin",
+    "credit": "Lopify",
+    "sourceUrl": "https://unsplash.com/photos/black-mountain-bike-parked-near-the-road-AoSAOV2Vtro",
+    "tags": ["bicycle", "cycling", "fitness"]
+  },
+  {
+    "id": "winding-path",
+    "url": "/images/background/unsplash-a-winding-path-through-a-lush-green-forest-kOuM_LVAGgI.jpg",
+    "title": "Summer walk",
+    "credit": "Taylor Finklea",
+    "sourceUrl": "https://unsplash.com/photos/a-winding-path-through-a-lush-green-forest-kOuM_LVAGgI",
+    "tags": ["forest", "path", "nature"]
+  },
+  {
+    "id": "desk-lamp",
+    "url": "/images/background/unsplash-gray-balanced-arm-lamp-on-brown-wooden-table-3A4XZUopCJA.jpg",
+    "title": "Desk with lamp",
+    "credit": "Andrej Lišakov",
+    "sourceUrl": "https://unsplash.com/photos/gray-balanced-arm-lamp-on-brown-wooden-table-3A4XZUopCJA",
+    "tags": ["workspace", "lamp", "desk"]
+  }
+]

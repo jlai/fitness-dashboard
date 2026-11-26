@@ -113,3 +113,11 @@ export const SITE_NOTICE_HTML = process.env.NEXT_PUBLIC_SITE_NOTICE_HTML;
 
 /** Show developer settings and other debug UI. Inlined at build time. */
 export const DEV_MODE_ENABLED = process.env.NEXT_PUBLIC_DEV_MODE === "true";
+
+/**
+ * URL (or root-relative path) of a .json file listing background image choices:
+ * `[{ "id": "forest", "url": "https://...", "thumbnailUrl": "...", "title": "Forest", "tags": ["nature"] }]`
+ * Image settings are hidden when this is not set. Inlined at build time.
+ */
+export const BACKGROUND_IMAGES_URL =
+  process.env.NEXT_PUBLIC_BACKGROUND_IMAGES_URL?.trim() || undefined;

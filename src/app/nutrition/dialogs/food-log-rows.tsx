@@ -282,7 +282,14 @@ export function MealTypeRows({ summary }: { summary: MealTypeSummary }) {
 
   return (
     <>
-      <TableRow className="bg-slate-100 dark:bg-slate-900">
+      <TableRow
+        sx={{
+          bgcolor: (theme) =>
+            theme.palette.mode === "dark"
+              ? "rgba(255, 255, 255, 0.08)"
+              : "#f1f5f9",
+        }}
+      >
         <TableCell>
           <div className="flex flex-row items-center">
             <FormControlLabel
@@ -365,7 +372,14 @@ export function RemainingMacrosRows({
 }) {
   return (
     <>
-      <TableRow className="bg-slate-50 dark:bg-slate-900">
+      <TableRow
+        sx={{
+          bgcolor: (theme) =>
+            theme.palette.mode === "dark"
+              ? "rgba(255, 255, 255, 0.05)"
+              : "#f8fafc",
+        }}
+      >
         <TableCell
           colSpan={2}
           className="font-medium"

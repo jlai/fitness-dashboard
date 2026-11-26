@@ -46,3 +46,85 @@ body {
   background-color: rgba(114, 114, 114, 0.05);
   border-radius: 24px;
 }
+
+/* Appearance settings (see src/app/appearance.tsx). */
+/* Fixed layer so that image filters never affect the page content or layout. */
+body.has-background-image::before {
+  content: "";
+  position: fixed;
+  /* Extend past the edges so blur does not fade them out. */
+  inset: calc(var(--app-background-blur, 0px) * -3);
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--app-background-image);
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center;
+  filter: var(--app-background-filter, none);
+}
+
+/* White wash over the (filtered) image; below the page content. */
+body.has-background-image::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: #fff;
+  opacity: var(--app-background-lighten, 0);
+}
+
+/* Keep content readable on top of a background image. */
+body.has-background-image {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+body.has-background-image main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+body.has-background-image .app-content {
+  flex: 1;
+  position: relative;
+  background: var(--app-content-background);
+}
+
+/*
+ * Solid, full-width control bar (dashboard, food logger) when the transparent
+ * center would show the image through it.
+ */
+body.has-background-image.has-transparent-center .grid-control-bar {
+  background: var(--app-bar-background);
+  margin: 0;
+  /* Matches dashboard tiles (MUI default theme shape). */
+  border-radius: 4px;
+  padding-block: 16px;
+  padding-inline: 32px;
+}
+
+/* The food logger bar is tighter than the dashboard one and sits lower. */
+body.has-background-image.has-transparent-center .grid-control-bar.food-log-bar {
+  padding-block: 8px;
+  margin-top: 16px;
+  /* Offsets part of the page's space-y-8 gap above the food log. */
+  margin-bottom: -16px;
+}
+
+/* Separate the header bar from the image. */
+body.has-background-image .app-header {
+  border-bottom: 1px solid rgba(128, 128, 128, 0.5);
+}
+
+/*
+ * Where there is room beside the content (viewport wider than the lg
+ * container), separate it from the image with a solid border.
+ */
+@media (min-width: 1280px) {
+  body.has-background-image:not(.has-transparent-center) .app-content {
+    border-inline: 1px solid rgba(128, 128, 128, 0.5);
+  }
+}

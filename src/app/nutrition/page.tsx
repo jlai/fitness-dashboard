@@ -28,7 +28,11 @@ function NutritionPageContent() {
           <NutritionLogger />
         </Suspense>
       </Paper>
-      <HeaderBar marginInlineStart={0} marginInlineEnd={2}>
+      <HeaderBar
+        className="grid-control-bar food-log-bar"
+        marginInlineStart={0}
+        marginInlineEnd={2}
+      >
         <DayNavigator selectedDay={selectedDay} onSelectDay={setSelectedDay} />
         <div className="flex-1"></div>
         <FoodQuickSummary selectedDay={selectedDay} />

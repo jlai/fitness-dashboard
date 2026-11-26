@@ -203,6 +203,20 @@ export type SettingsPrefs = {
   numberFormatPattern?: string;
   /** ISO timestamp of the last WHATS_NEW_UPDATED value the user has seen. */
   whatsNewSeen?: string;
+  /** `#rrggbb` page background. With a background image, the content area color. */
+  backgroundColor?: string;
+  /** With a background image, show it through the content area on the dashboard or on all pages. */
+  backgroundTransparentCenter?: "dashboard" | "all";
+  /** Id of an image from the configured background images file. */
+  backgroundImage?: string;
+  /** Background image blur in px (0-20). */
+  backgroundImageBlur?: number;
+  /** White overlay on the background image, percent (0-100). */
+  backgroundImageLighten?: number;
+  /** Background image grayscale percent (0-100). */
+  backgroundImageGrayscale?: number;
+  /** Background image sepia percent (0-100). */
+  backgroundImageSepia?: number;
 };
 
 export const settingsPrefsSchema = z
@@ -232,6 +246,20 @@ export const settingsPrefsSchema = z
     dateFormatPattern: z.string().optional(),
     numberFormatPattern: z.string().optional(),
     whatsNewSeen: z.string().optional(),
+    // "transparent" was previously accepted; it is now ignored but still valid.
+    backgroundColor: z
+      .string()
+      .regex(/^(#[0-9a-f]{6}|transparent)$/i)
+      .optional(),
+    backgroundTransparentCenter: z.enum(["dashboard", "all"]).optional(),
+    backgroundImage: z
+      .string()
+      .regex(/^[a-z0-9-]{1,63}$/)
+      .optional(),
+    backgroundImageBlur: z.number().min(0).max(20).optional(),
+    backgroundImageLighten: z.number().min(0).max(100).optional(),
+    backgroundImageGrayscale: z.number().min(0).max(100).optional(),
+    backgroundImageSepia: z.number().min(0).max(100).optional(),
   })
   .passthrough() as z.ZodType<SettingsPrefs>;
 
