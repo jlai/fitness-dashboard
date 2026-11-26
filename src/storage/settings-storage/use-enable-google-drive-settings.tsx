@@ -5,6 +5,8 @@ import { useConfirm } from "material-ui-confirm";
 
 import { useGoogleDriveAuthorization } from "@/api/drive-authorization";
 import { runWithErrorToaster } from "@/components/toast";
+import { ConflictDetails } from "./conflict-details";
+import type { SettingsKeyDiff } from "./diff-settings";
 import type { SettingsStorageKey } from "./keys";
 import {
   reconcileMemoryAndDriveOnEnable,
@@ -24,13 +26,22 @@ export function useEnableGoogleDriveSettings() {
       await authorizeGoogleDrive();
 
       await reconcileMemoryAndDriveOnEnable({
-        resolveConflicts: async (conflictingKeys: SettingsStorageKey[]) => {
+        resolveConflicts: async (
+          conflictingKeys: SettingsStorageKey[],
+          diffs: SettingsKeyDiff<SettingsStorageKey>[],
+        ) => {
           const labels = conflictingKeys
             .map(settingsStorageKeyLabel)
             .join(", ");
           const { confirmed } = await confirm({
             title: "Settings already exist in Google Drive",
-            description: `These settings exist both in this browser and in Google Drive: ${labels}. Which version should be kept for all of them?`,
+            description: (
+              <>
+                These settings exist both in this browser and in Google Drive:{" "}
+                {labels}. Which version should be kept for all of them?
+                <ConflictDetails diffs={diffs} />
+              </>
+            ),
             confirmationText: "Keep this browser",
             cancellationText: "Keep Google Drive",
             allowClose: true,

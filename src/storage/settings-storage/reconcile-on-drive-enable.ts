@@ -7,6 +7,7 @@ import {
   getMemorySettingsStorage,
   settingsStorageEpochAtom,
 } from "./backend";
+import { diffSettingsData, type SettingsKeyDiff } from "./diff-settings";
 import { SETTINGS_STORAGE_KEYS, type SettingsStorageKey } from "./keys";
 import type { SettingsStorage } from "./types";
 
@@ -69,6 +70,7 @@ async function copyEnvelope(
 export async function reconcileMemoryAndDriveOnEnable(options: {
   resolveConflicts: (
     conflictingKeys: SettingsStorageKey[],
+    diffs: SettingsKeyDiff<SettingsStorageKey>[],
   ) => Promise<DriveEnableConflictChoice>;
 }): Promise<ReconcileOnDriveEnableResult> {
   const memory = getMemorySettingsStorage();
@@ -95,7 +97,12 @@ export async function reconcileMemoryAndDriveOnEnable(options: {
 
   let conflictChoice: DriveEnableConflictChoice | null = null;
   if (conflicts.length > 0) {
-    conflictChoice = await options.resolveConflicts(conflicts);
+    const diffs: SettingsKeyDiff<SettingsStorageKey>[] = [];
+    for (const key of conflicts) {
+      const [m, d] = await Promise.all([memory.get(key), drive.get(key)]);
+      diffs.push({ key, rows: diffSettingsData(m?.data, d?.data) });
+    }
+    conflictChoice = await options.resolveConflicts(conflicts, diffs);
     if (conflictChoice === "memory") {
       for (const key of conflicts) {
         await copyEnvelope(memory, drive, key);

@@ -138,10 +138,31 @@ describe("reconcileMemoryAndDriveOnEnable", () => {
       SETTINGS_STORAGE_KEYS.settings,
     ]);
     expect(resolveConflicts).toHaveBeenCalledTimes(1);
-    expect(resolveConflicts).toHaveBeenCalledWith([
-      SETTINGS_STORAGE_KEYS.clientOnlyGoals,
-      SETTINGS_STORAGE_KEYS.settings,
-    ]);
+    expect(resolveConflicts).toHaveBeenCalledWith(
+      [SETTINGS_STORAGE_KEYS.clientOnlyGoals, SETTINGS_STORAGE_KEYS.settings],
+      [
+        {
+          key: SETTINGS_STORAGE_KEYS.clientOnlyGoals,
+          rows: [
+            {
+              path: "clientOnlyGoals[0].value",
+              memory: "100",
+              drive: "999",
+            },
+          ],
+        },
+        {
+          key: SETTINGS_STORAGE_KEYS.settings,
+          rows: [
+            {
+              path: "settings.mapStyle",
+              memory: '"memory-style"',
+              drive: '"drive-style"',
+            },
+          ],
+        },
+      ],
+    );
     expect(updateAppDataFile).toHaveBeenCalledTimes(2);
     expect(updateAppDataFile).toHaveBeenCalledWith(
       "id-settings.json",
