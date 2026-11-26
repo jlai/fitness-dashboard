@@ -256,6 +256,9 @@ export const dateFormatAtomEffect = atomEffect((get) => {
   setDateFormatLocale(undefined, hourCycleOrPromise);
 });
 
+export const whatsNewSeenAtom =
+  createOptionalSettingsFieldAtom<string>("whatsNewSeen");
+
 export const numberFormatPatternAtom = createOptionalSettingsFieldAtom<string>(
   "numberFormatPattern",
 );

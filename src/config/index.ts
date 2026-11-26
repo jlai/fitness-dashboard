@@ -75,6 +75,15 @@ export const TOS_LINK = process.env.NEXT_PUBLIC_TOS_LINK;
 /** Link to what's new page */
 export const WHATS_NEW_LINK = process.env.NEXT_PUBLIC_WHATS_NEW_LINK;
 
+/**
+ * ISO8601 timestamp of when the what's new content was last updated.
+ * Used to show a badge until the user opens the account menu.
+ */
+export const WHATS_NEW_UPDATED = (() => {
+  const value = process.env.NEXT_PUBLIC_WHATS_NEW_UPDATED?.trim();
+  return value && !Number.isNaN(Date.parse(value)) ? value : undefined;
+})();
+
 /** Link to survey */
 export const SURVEY_LINK = process.env.NEXT_PUBLIC_SURVEY_LINK;
 

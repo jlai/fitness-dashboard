@@ -8,6 +8,7 @@ import {
   NewReleases as NewsIcon,
 } from "@mui/icons-material";
 import {
+  Badge,
   IconButton,
   Menu,
   MenuItem,
@@ -16,6 +17,7 @@ import {
   Divider,
 } from "@mui/material";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import {
   usePopupState,
   bindTrigger,
@@ -25,7 +27,20 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { useOpenIdSignedIn } from "@/api/auth";
 import { useSignOut } from "@/components/login/use-sign-out";
-import { WHATS_NEW_LINK } from "@/config";
+import { WHATS_NEW_LINK, WHATS_NEW_UPDATED } from "@/config";
+import { whatsNewSeenAtom } from "@/storage/settings";
+import { useAtomValue, useSetAtom } from "jotai";
+import { unwrap } from "jotai/utils";
+
+// null while settings are loading (so the badge doesn't flash), undefined if never seen
+const whatsNewSeenValueAtom = unwrap(whatsNewSeenAtom, () => null);
+
+function isWhatsNewUnseen(seen: string | null | undefined) {
+  if (!WHATS_NEW_UPDATED || seen === null) return false;
+  if (!seen) return true;
+  const seenTime = Date.parse(seen);
+  return Number.isNaN(seenTime) || seenTime < Date.parse(WHATS_NEW_UPDATED);
+}
 
 export default function AccountMenu() {
   const openIdSignedIn = useOpenIdSignedIn();
@@ -35,6 +50,26 @@ export default function AccountMenu() {
   });
   const queryClient = useQueryClient();
   const signOut = useSignOut();
+  const whatsNewSeen = useAtomValue(whatsNewSeenValueAtom);
+  const setWhatsNewSeen = useSetAtom(whatsNewSeenAtom);
+  const showBadge = isWhatsNewUnseen(whatsNewSeen);
+
+  const [openedWithBadge, setOpenedWithBadge] = useState(false);
+
+  const trigger = bindTrigger(popupState);
+  const handleTriggerClicked = (event: React.MouseEvent<HTMLElement>) => {
+    trigger.onClick(event);
+    if (showBadge) setOpenedWithBadge(true);
+  };
+
+  // Keep the badge visible while the menu is open (so it shows on "What's new"),
+  // then record the WHATS_NEW_UPDATED value seen (not the current time) on close.
+  useEffect(() => {
+    if (!popupState.isOpen && openedWithBadge) {
+      setOpenedWithBadge(false);
+      if (WHATS_NEW_UPDATED) void setWhatsNewSeen(WHATS_NEW_UPDATED);
+    }
+  }, [popupState.isOpen, openedWithBadge, setWhatsNewSeen]);
 
   const handleLogoutClicked = () => {
     popupState.close();
@@ -48,8 +83,14 @@ export default function AccountMenu() {
 
   return (
     <>
-      <IconButton {...bindTrigger(popupState)} aria-label="open account menu">
-        <AccountIcon />
+      <IconButton
+        {...trigger}
+        onClick={handleTriggerClicked}
+        aria-label="open account menu"
+      >
+        <Badge color="info" variant="dot" invisible={!showBadge}>
+          <AccountIcon />
+        </Badge>
       </IconButton>
       <Menu {...bindMenu(popupState)}>
         {WHATS_NEW_LINK && (
@@ -61,7 +102,9 @@ export default function AccountMenu() {
               className="flex flex-row"
             >
               <ListItemIcon>
-                <NewsIcon />
+                <Badge color="info" variant="dot" invisible={!showBadge}>
+                  <NewsIcon />
+                </Badge>
               </ListItemIcon>
               <ListItemText>What&apos;s new</ListItemText>
             </Link>

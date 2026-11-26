@@ -201,6 +201,8 @@ export type SettingsPrefs = {
   clockHourCycle?: Intl.DateTimeFormatOptions["hourCycle"];
   dateFormatPattern?: string;
   numberFormatPattern?: string;
+  /** ISO timestamp of the last WHATS_NEW_UPDATED value the user has seen. */
+  whatsNewSeen?: string;
 };
 
 export const settingsPrefsSchema = z
@@ -229,6 +231,7 @@ export const settingsPrefsSchema = z
     clockHourCycle: z.enum(["h11", "h12", "h23", "h24"]).optional(),
     dateFormatPattern: z.string().optional(),
     numberFormatPattern: z.string().optional(),
+    whatsNewSeen: z.string().optional(),
   })
   .passthrough() as z.ZodType<SettingsPrefs>;
 
