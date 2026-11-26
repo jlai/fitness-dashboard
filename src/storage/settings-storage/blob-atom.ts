@@ -1,7 +1,9 @@
 "use client";
 
-import { atom, type WritableAtom } from "jotai";
+import { atom, getDefaultStore, type WritableAtom } from "jotai";
 import { RESET } from "jotai/utils";
+
+import { logError } from "@/utils/log-error";
 
 import { settingsStorageAtom, settingsStorageEpochAtom } from "./backend";
 import {
@@ -9,6 +11,7 @@ import {
   resolveDefault,
   type SettingsBlobOptions,
 } from "./blob-storage";
+import { onRemoteSettingsChange } from "./settings-sync";
 import { wrapStoredData, type SettingsStorage } from "./types";
 
 type Update<T> = T | ((prev: T) => T) | typeof RESET;
@@ -40,6 +43,37 @@ export function createSettingsBlobAtom<TData>(
 
   const loadFromStorage = (storage: SettingsStorage): Promise<TData> =>
     loadSettingsBlob(storage, opts);
+
+  if (typeof window !== "undefined") {
+    // Another tab wrote this key: show its value and base later writes on it.
+    onRemoteSettingsChange(opts.key, (storage, stored) => {
+      if (stored.version !== version) {
+        return;
+      }
+      const parsed = opts.schema.safeParse(stored);
+      if (!parsed.success) {
+        logError(
+          `Invalid settings data for key "${opts.key}" from another tab`,
+          parsed.error,
+        );
+        return;
+      }
+
+      const store = getDefaultStore();
+      const source = store.get(settingsStorageAtom);
+      void Promise.resolve(source).then((backend) => {
+        if (backend !== storage || store.get(settingsStorageAtom) !== source) {
+          return;
+        }
+        store.set(cacheAtom, {
+          backend,
+          source,
+          value: parsed.data.data,
+          epoch: store.get(settingsStorageEpochAtom),
+        });
+      });
+    });
+  }
 
   return atom(
     (get) => {

@@ -14,6 +14,7 @@ import { DRIVE_APPDATA } from "@/config/google-drive-scopes";
 
 import { GoogleDriveSettingsStorage } from "./google-drive";
 import { MemorySettingsStorage } from "./memory";
+import { registerSettingsSyncTarget } from "./settings-sync";
 import { type SettingsStorage, type StoredData } from "./types";
 
 declare global {
@@ -25,6 +26,10 @@ declare global {
 
 let memorySettingsStorage: MemorySettingsStorage | undefined;
 let googleDriveSettingsStorage: GoogleDriveSettingsStorage | undefined;
+
+// Resolve lazily so remote changes reach whichever singleton is current.
+registerSettingsSyncTarget("memory", () => getMemorySettingsStorage());
+registerSettingsSyncTarget("drive", () => googleDriveSettingsStorage);
 
 /** Bumped after Drive enable merge so blob atoms drop stale caches and reload. */
 export const settingsStorageEpochAtom = atom(0);

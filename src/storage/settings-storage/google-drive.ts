@@ -12,10 +12,13 @@ import {
 import { logError } from "@/utils/log-error";
 
 import {
+  postSettingsSyncMessage,
+  type SyncableSettingsStorage,
+} from "./settings-sync";
+import {
   assertValidSettingsKey,
   parseStoredData,
   settingsKeyToFileName,
-  type SettingsStorage,
   type StoredData,
   wrapStoredData,
 } from "./types";
@@ -32,8 +35,10 @@ type CacheEntry =
  * Each key maps to `{key}.json`; invalid keys throw.
  * Builds a name→fileId index from a single folder list, then caches content
  * per key on first read. Drive API writes are debounced per key.
+ * Writes are broadcast to other tabs, which adopt newer values instead of
+ * persisting their stale copies over them.
  */
-export class GoogleDriveSettingsStorage implements SettingsStorage {
+export class GoogleDriveSettingsStorage implements SyncableSettingsStorage {
   private readonly cache = new Map<string, CacheEntry>();
   /** Filename → Drive file id; built once via listAppDataFiles. */
   private fileIndex: Map<string, string> | null = null;
@@ -63,6 +68,16 @@ export class GoogleDriveSettingsStorage implements SettingsStorage {
 
     const raw = await downloadAppDataFile(fileId);
     const parsed = parseStoredData<T>(JSON.parse(raw));
+
+    // A local or remote-tab write may have landed while downloading.
+    const current = this.cache.get(key);
+    if (
+      current?.kind === "present" &&
+      current.value.updateTime >= parsed.updateTime
+    ) {
+      return current.value as StoredData<T>;
+    }
+
     this.cache.set(key, {
       kind: "present",
       value: parsed,
@@ -91,6 +106,13 @@ export class GoogleDriveSettingsStorage implements SettingsStorage {
     });
     this.dirtyKeys.add(key);
     this.schedulePersist(key);
+    postSettingsSyncMessage({
+      type: "set",
+      backend: "drive",
+      key,
+      stored,
+      fileId,
+    });
     return stored;
   }
 
@@ -118,6 +140,82 @@ export class GoogleDriveSettingsStorage implements SettingsStorage {
 
     this.removeFromIndex(fileName);
     this.cache.set(key, { kind: "missing" });
+    postSettingsSyncMessage({ type: "delete", backend: "drive", key });
+  }
+
+  /**
+   * Adopt a newer value written by another tab. That tab persists it, so any
+   * pending local persist (of an older value) is dropped. If a local persist
+   * is already in flight, re-persist afterwards so Drive ends on the newest.
+   */
+  applyRemoteSet(
+    key: string,
+    stored: StoredData<unknown>,
+    fileId?: string,
+  ): boolean {
+    assertValidSettingsKey(key);
+
+    const existing = this.cache.get(key);
+    const knownFileId =
+      (existing?.kind === "present" ? existing.fileId : undefined) ?? fileId;
+    if (fileId) {
+      this.setIndexEntry(settingsKeyToFileName(key), fileId);
+    }
+
+    if (
+      existing?.kind === "present" &&
+      existing.value.updateTime >= stored.updateTime
+    ) {
+      if (!existing.fileId && knownFileId) {
+        this.cache.set(key, { ...existing, fileId: knownFileId });
+      }
+      return false;
+    }
+
+    this.cache.set(key, {
+      kind: "present",
+      value: stored,
+      fileId: knownFileId,
+    });
+    this.cancelPersist(key);
+    if (this.inflightPersists.has(key)) {
+      this.dirtyKeys.add(key);
+    }
+    return true;
+  }
+
+  applyRemoteDelete(key: string): void {
+    assertValidSettingsKey(key);
+    this.cancelPersist(key);
+    this.removeFromIndex(settingsKeyToFileName(key));
+    this.cache.set(key, { kind: "missing" });
+  }
+
+  applyRemoteFileId(key: string, fileId: string): void {
+    assertValidSettingsKey(key);
+    this.setIndexEntry(settingsKeyToFileName(key), fileId);
+    const cached = this.cache.get(key);
+    if (cached?.kind === "present" && !cached.fileId) {
+      this.cache.set(key, { ...cached, fileId });
+    }
+  }
+
+  /** Values not yet confirmed on Drive, which a new tab couldn't download. */
+  getSnapshotEntries() {
+    const entries: Array<{
+      key: string;
+      stored: StoredData<unknown>;
+      fileId?: string;
+    }> = [];
+    for (const [key, cached] of this.cache) {
+      if (
+        cached.kind === "present" &&
+        (this.dirtyKeys.has(key) || this.inflightPersists.has(key))
+      ) {
+        entries.push({ key, stored: cached.value, fileId: cached.fileId });
+      }
+    }
+    return entries;
   }
 
   /**
@@ -263,6 +361,12 @@ export class GoogleDriveSettingsStorage implements SettingsStorage {
         const created = await createAppDataFile(fileName, content);
         fileId = created.id;
         this.setIndexEntry(fileName, fileId);
+        postSettingsSyncMessage({
+          type: "file-id",
+          backend: "drive",
+          key,
+          fileId,
+        });
       }
     } catch (error) {
       logError(`Failed to persist settings key "${key}" to Drive`, error);
