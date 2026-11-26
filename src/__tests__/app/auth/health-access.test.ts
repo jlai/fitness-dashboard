@@ -169,7 +169,7 @@ describe("POST /auth/health/access", () => {
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toEqual({
       error: "invalid_request",
-      errorDescription: "missing encrypted token",
+      errorDescription: "invalid request",
     });
     expect(refreshAccessTokenMock).not.toHaveBeenCalled();
   });

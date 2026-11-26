@@ -86,8 +86,8 @@ describe("auth HTTP helpers", () => {
         ),
       ).json(),
     ).resolves.toEqual({
-      error: "token_refresh_failed",
-      errorDescription: "refresh token exchange failed",
+      error: "internal_error",
+      errorDescription: "internal error",
     });
     expect(getHTTPErrorResponse(new Error("boom"), "fallback").status).toBe(
       500,

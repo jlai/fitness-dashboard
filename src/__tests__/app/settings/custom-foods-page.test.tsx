@@ -167,9 +167,7 @@ describe("Food template editor", () => {
       ],
     });
     await store.set(clientOnlyFavoriteFoodsAtom, {
-      clientOnlyFavoriteFoods: [
-        { food: "users/me/dataTypes/food/dataPoints/local-123" },
-      ],
+      clientOnlyFavoriteFoods: [{ food: `foodTemplate:${templateId}` }],
     });
     await store.set(mealsAtom, {
       meals: [
@@ -179,7 +177,7 @@ describe("Food template editor", () => {
           description: "",
           foods: [
             {
-              food: "users/me/dataTypes/food/dataPoints/local-123",
+              food: `foodTemplate:${templateId}`,
               serving: { amount: 1 },
             },
           ],
@@ -219,7 +217,7 @@ describe("Food template editor", () => {
         data: {
           clientOnlyFoods: [
             {
-              name,
+              id: templateId,
               food: {
                 displayName: "New soup",
                 brand: "Brand",
@@ -243,7 +241,11 @@ describe("Food template editor", () => {
     const store = getDefaultStore();
     const { clientOnlyFoods } = await store.get(clientOnlyFoodsAtom);
     const favorites = await client.fetchQuery(
-      buildFavoriteFoodsQuery(["local-123"], clientOnlyFoods, 0),
+      buildFavoriteFoodsQuery(
+        [`foodTemplate:${templateId}`],
+        clientOnlyFoods,
+        0,
+      ),
     );
     const meal = await client.fetchQuery(buildMealDetailsQuery("meal-123"));
     expect(favorites[0].name).toBe("New soup");
@@ -353,7 +355,7 @@ describe("Food template editor", () => {
       data: {
         clientOnlyFoods: [
           {
-            name: `users/me/dataTypes/food/dataPoints/${uuid}`,
+            id: uuid,
             food: {
               displayName: "Oatmeal",
               accessLevel: "FOOD_ACCESS_LEVEL_PRIVATE",
@@ -638,7 +640,7 @@ describe("Food template editor", () => {
         return originalSet(key, data, version);
       });
 
-    await expect(deleteCustomFoods(["local-123"])).rejects.toThrow(
+    await expect(deleteCustomFoods([templateId])).rejects.toThrow(
       "Favorite removal completed, but the foods could not be deleted",
     );
     expect((await store.get(clientOnlyFoodsAtom)).clientOnlyFoods).toHaveLength(
@@ -648,7 +650,7 @@ describe("Food template editor", () => {
       (await store.get(clientOnlyFavoriteFoodsAtom)).clientOnlyFavoriteFoods,
     ).toHaveLength(0);
     spy.mockRestore();
-    await expect(deleteCustomFoods(["local-123"])).resolves.toEqual([]);
+    await expect(deleteCustomFoods([templateId])).resolves.toEqual([]);
     expect((await store.get(clientOnlyFoodsAtom)).clientOnlyFoods).toHaveLength(
       0,
     );
@@ -666,7 +668,7 @@ describe("Food template editor", () => {
           throw new Error("storage offline");
         return originalSet(key, data, version);
       });
-    await expect(deleteCustomFoods(["local-123"])).rejects.toThrow(
+    await expect(deleteCustomFoods([templateId])).rejects.toThrow(
       "storage offline",
     );
     expect((await store.get(clientOnlyFoodsAtom)).clientOnlyFoods).toHaveLength(

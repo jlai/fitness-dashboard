@@ -155,7 +155,7 @@ describe("POST /auth/google/risc/callback", () => {
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toEqual({
       error: "invalid_request",
-      errorDescription: "invalid security event token",
+      errorDescription: "invalid request",
     });
   });
 });

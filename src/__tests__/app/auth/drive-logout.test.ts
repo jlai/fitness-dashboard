@@ -166,7 +166,7 @@ describe("POST /auth/drive/logout", () => {
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toEqual({
       error: "invalid_request",
-      errorDescription: "missing encrypted token",
+      errorDescription: "invalid request",
     });
     expect(revokeGoogleTokenMock).not.toHaveBeenCalled();
   });
@@ -209,10 +209,10 @@ describe("POST /auth/drive/logout", () => {
 
     const response = await POST(await makeRequest());
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(500);
     await expect(response.json()).resolves.toEqual({
-      error: "token_revoke_failed",
-      errorDescription: "refresh token revocation failed",
+      error: "internal_error",
+      errorDescription: "error revoking drive token",
     });
   });
 

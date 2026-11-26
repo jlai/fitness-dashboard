@@ -62,7 +62,11 @@ describe("writableNutritionLog", () => {
     ).toEqual({
       interval,
       mealType: NutritionLogMealType.DINNER,
-      serving: { amount: 1 },
+      serving: {
+        amount: 1,
+        foodMeasurementUnit:
+          "users/me/dataTypes/food-measurement-unit/dataPoints/304",
+      },
       foodDisplayName: "Grilled Chicken Breast",
       energy: { kcal: 165 },
       totalCarbohydrate: { grams: 0 },

@@ -26,7 +26,12 @@ const dataByKey: Record<string, unknown> = {
         id: "meal-missing",
         name: "Meal with missing food name",
         description: "",
-        foods: [{ food: "food-1", serving: { amount: 1 } }],
+        foods: [
+          {
+            food: "users/me/dataTypes/food/dataPoints/food-1",
+            serving: { amount: 1 },
+          },
+        ],
       },
       {
         id: "meal-cached",
@@ -34,7 +39,7 @@ const dataByKey: Record<string, unknown> = {
         description: "",
         foods: [
           {
-            food: "food-2",
+            food: "users/me/dataTypes/food/dataPoints/food-2",
             cachedDisplayName: "Cached food",
             serving: { amount: 1 },
           },
@@ -157,7 +162,12 @@ describe("Troubleshooting settings", () => {
           id: "meal-missing",
           name: "Meal with missing food name",
           description: "",
-          foods: [{ food: "food-1", serving: { amount: 1 } }],
+          foods: [
+            {
+              food: "users/me/dataTypes/food/dataPoints/food-1",
+              serving: { amount: 1 },
+            },
+          ],
         },
         {
           id: "meal-cached",
@@ -165,7 +175,7 @@ describe("Troubleshooting settings", () => {
           description: "",
           foods: [
             {
-              food: "food-2",
+              food: "users/me/dataTypes/food/dataPoints/food-2",
               cachedDisplayName: "Cached food",
               serving: { amount: 1 },
             },
@@ -185,7 +195,7 @@ describe("Troubleshooting settings", () => {
       </SettingsTable>,
     );
     const description = screen.getByText(
-      /Missing food names in the meal search/,
+      /The meal search box shows the names of the meals/,
     );
     const button = screen.getByRole("button", { name: "Refresh" });
     expect(button.closest("tr")).toBe(description.closest("tr"));

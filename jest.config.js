@@ -37,6 +37,9 @@ const config = {
     // https://github.com/jestjs/jest/issues/12036
     '^d3-(.+)$': '<rootDir>/node_modules/d3-$1/dist/d3-$1.js',
     
+    // Package exports only define an "import" condition, which jest's CJS resolver ignores
+    '^@material-symbols-svg/react/icons/(.*)$': '<rootDir>/node_modules/@material-symbols-svg/react/dist/icons/$1.js',
+
     // Mock ES modules that cause issues
     'mui-sonner': '<rootDir>/src/__mocks__/mui-sonner.js',
     'camelcase-keys': '<rootDir>/src/__mocks__/camelcase-keys.js',
@@ -50,7 +53,7 @@ const config = {
 
   // Ignore node_modules, EXCEPT the ESM packages listed here.
   transformIgnorePatterns: [
-    "[\\\\/]node_modules[\\\\/](?!(p-queue|p-timeout|mui-sonner|d3-scale|@mui/material-nextjs|@mui/x-date-pickers|camelcase-keys|map-obj|jose|cookie)[\\\\/])",
+    "[\\\\/]node_modules[\\\\/](?!(p-queue|p-timeout|mui-sonner|d3-scale|@mui/material-nextjs|@mui/x-date-pickers|camelcase-keys|map-obj|jose|cookie|@material-symbols-svg)[\\\\/])",
   ],
 };
 

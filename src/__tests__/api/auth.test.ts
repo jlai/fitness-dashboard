@@ -225,8 +225,8 @@ describe("createSession", () => {
     setStayLoggedInMinutes(1440);
     expect(getStayLoggedInMinutes()).toBe(1440);
 
-    localStorage.setItem(STAY_LOGGED_IN_MINUTES_STORAGE_KEY, "120");
-    expect(getStayLoggedInMinutes()).toBe(120);
+    localStorage.setItem(STAY_LOGGED_IN_MINUTES_STORAGE_KEY, "480");
+    expect(getStayLoggedInMinutes()).toBe(480);
 
     localStorage.setItem(STAY_LOGGED_IN_MINUTES_STORAGE_KEY, "invalid");
     expect(getStayLoggedInMinutes()).toBe(DEFAULT_STAY_LOGGED_IN_MINUTES);

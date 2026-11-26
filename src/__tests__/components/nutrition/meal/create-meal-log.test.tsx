@@ -1,4 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { LocalizationProvider } from "@mui/x-date-pickers";
+import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import type { Meal, MealSummary } from "@/api/nutrition";
@@ -28,6 +30,12 @@ const mockMealSummary: MealSummary = {
   description: mockMeal.description,
   foodNames: ["Sandwich"],
 };
+
+jest.mock("@/storage/settings", () => ({
+  presetMealClockTimesAtom: jest
+    .requireActual("jotai")
+    .atom({ enabled: false, times: {} }),
+}));
 
 jest.mock("@/api/nutrition", () => ({
   ...jest.requireActual("@/api/nutrition"),
@@ -67,7 +75,9 @@ describe("CreateMealLog meal editor", () => {
   function renderMealLog() {
     return render(
       <QueryClientProvider client={new QueryClient()}>
-        <CreateMealLog />
+        <LocalizationProvider dateAdapter={AdapterDayjs}>
+          <CreateMealLog />
+        </LocalizationProvider>
       </QueryClientProvider>,
     );
   }
@@ -79,7 +89,7 @@ describe("CreateMealLog meal editor", () => {
   it("loads the selected meal into the temporary food queue", async () => {
     renderMealLog();
 
-    fireEvent.click(screen.getByRole("button", { name: "Select meal" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Select meal" }));
     fireEvent.click(screen.getByRole("button", { name: "Adjust meal" }));
 
     expect(await screen.findByText("Queued foods: 1")).toBeTruthy();

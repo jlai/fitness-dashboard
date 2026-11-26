@@ -61,7 +61,9 @@ describe("rollupPageSize", () => {
 });
 
 describe("isValidDataPointId", () => {
-  it("accepts 4-63 character ids of lowercase letters, numbers, and hyphens", () => {
+  it("accepts 1-63 character ids of lowercase letters, numbers, and hyphens", () => {
+    expect(isValidDataPointId("a")).toBe(true);
+    expect(isValidDataPointId("abc")).toBe(true);
     expect(isValidDataPointId("abcd")).toBe(true);
     expect(isValidDataPointId("a1b2")).toBe(true);
     expect(isValidDataPointId("banana-split")).toBe(true);
@@ -71,9 +73,8 @@ describe("isValidDataPointId", () => {
     expect(isValidDataPointId("a".repeat(63))).toBe(true);
   });
 
-  it("rejects ids that are too short, too long, or use other characters", () => {
+  it("rejects empty ids, too-long ids, or use other characters", () => {
     expect(isValidDataPointId("")).toBe(false);
-    expect(isValidDataPointId("abc")).toBe(false);
     expect(isValidDataPointId("a".repeat(64))).toBe(false);
     expect(isValidDataPointId("ABCD")).toBe(false);
     expect(isValidDataPointId("ab_cd")).toBe(false);

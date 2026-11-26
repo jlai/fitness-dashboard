@@ -153,7 +153,7 @@ describe("POST /auth/session", () => {
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toEqual({
       error: "invalid_request",
-      errorDescription: "missing idToken",
+      errorDescription: "invalid request",
     });
     expect(verifyGoogleIdTokenMock).not.toHaveBeenCalled();
   });
@@ -173,7 +173,7 @@ describe("POST /auth/session", () => {
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toEqual({
       error: "invalid_request",
-      errorDescription: "invalid json body",
+      errorDescription: "invalid request",
     });
     expect(verifyGoogleIdTokenMock).not.toHaveBeenCalled();
   });
@@ -411,7 +411,7 @@ describe("POST /auth/session/logout", () => {
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toEqual({
       error: "invalid_request",
-      errorDescription: "invalid value for unlink",
+      errorDescription: "invalid request",
     });
 
     const stillValid = await POST_LOGOUT(logoutRequest({ sessionToken }));
@@ -631,10 +631,10 @@ describe("POST /auth/session/logout", () => {
       }),
     );
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(500);
     await expect(response.json()).resolves.toEqual({
-      error: "token_revoke_failed",
-      errorDescription: "refresh token revocation failed",
+      error: "internal_error",
+      errorDescription: "internal error",
     });
   });
 
@@ -664,10 +664,10 @@ describe("POST /auth/session/logout", () => {
       }),
     );
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(500);
     await expect(response.json()).resolves.toEqual({
-      error: "token_revoke_failed",
-      errorDescription: "refresh token revocation failed",
+      error: "internal_error",
+      errorDescription: "internal error",
     });
     expect(revokeGoogleTokenMock).toHaveBeenCalledWith("health-refresh");
     expect(revokeGoogleTokenMock).toHaveBeenCalledWith("drive-refresh");
@@ -938,7 +938,7 @@ describe("PATCH /auth/session", () => {
     expect(zero.status).toBe(400);
     await expect(zero.json()).resolves.toEqual({
       error: "invalid_request",
-      errorDescription: "invalid sessionLifetimeMinutes",
+      errorDescription: "invalid request",
     });
   });
 

@@ -100,6 +100,7 @@ describe("importLegacySettings", () => {
         description: "Eggs",
         foods: [
           {
+            cachedDisplayName: "Homemade Scramble",
             food: "users/me/dataTypes/food/dataPoints/9001",
             serving: {
               amount: 1,
