@@ -112,10 +112,19 @@ export async function downloadAppDataFile(fileId: string): Promise<string> {
   return response.text();
 }
 
-/** Create a JSON file in the application data folder. */
+/** Download file contents from Drive as binary. */
+export async function downloadAppDataFileBlob(fileId: string): Promise<Blob> {
+  const response = await authorizedFetch(
+    `${DRIVE_API_BASE}/files/${encodeURIComponent(fileId)}?alt=media`,
+  );
+  return response.blob();
+}
+
+/** Create a file (JSON by default) in the application data folder. */
 export async function createAppDataFile(
   fileName: string,
-  content: string,
+  content: string | Blob,
+  mimeType = "application/json",
 ): Promise<DriveFileRef> {
   const metadata = JSON.stringify({
     name: fileName,
@@ -123,18 +132,12 @@ export async function createAppDataFile(
   });
 
   const boundary = `boundary_${crypto.randomUUID()}`;
-  const body = [
-    `--${boundary}`,
-    "Content-Type: application/json; charset=UTF-8",
-    "",
-    metadata,
-    `--${boundary}`,
-    "Content-Type: application/json",
-    "",
+  const body = new Blob([
+    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n`,
+    `--${boundary}\r\nContent-Type: ${mimeType}\r\n\r\n`,
     content,
-    `--${boundary}--`,
-    "",
-  ].join("\r\n");
+    `\r\n--${boundary}--\r\n`,
+  ]);
 
   const response = await authorizedFetch(
     `${DRIVE_UPLOAD_BASE}/files?uploadType=multipart&fields=id,name`,
@@ -153,14 +156,15 @@ export async function createAppDataFile(
 /** Replace the media content of an existing Drive file. */
 export async function updateAppDataFile(
   fileId: string,
-  content: string,
+  content: string | Blob,
+  mimeType = "application/json",
 ): Promise<DriveFileRef> {
   const response = await authorizedFetch(
     `${DRIVE_UPLOAD_BASE}/files/${encodeURIComponent(fileId)}?uploadType=media&fields=id,name`,
     {
       method: "PATCH",
       headers: {
-        "Content-Type": "application/json",
+        "Content-Type": mimeType,
       },
       body: content,
     },

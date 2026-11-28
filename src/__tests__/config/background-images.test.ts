@@ -39,3 +39,11 @@ describe("parseBackgroundImages", () => {
     expect(parseBackgroundImages({ id: "x" })).toEqual([]);
   });
 });
+
+describe("reserved custom id", () => {
+  it("rejects a remote image using the custom id", () => {
+    expect(
+      parseBackgroundImages([{ id: "custom", url: "/a.jpg", tags: [] }]),
+    ).toEqual([]);
+  });
+});

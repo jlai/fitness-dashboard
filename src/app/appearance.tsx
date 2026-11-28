@@ -7,7 +7,12 @@ import { atom, useAtomValue } from "jotai";
 import { unwrap } from "jotai/utils";
 import { useEffect } from "react";
 
-import { loadBackgroundImages } from "@/config/background-images";
+import {
+  CUSTOM_BACKGROUND_IMAGE_ID,
+  loadBackgroundImages,
+} from "@/config/background-images";
+import { pendingRememberMeChoiceAtom, useLoggedIn } from "@/api/auth";
+import { useCustomBackgroundUrl } from "@/storage/custom-background";
 import {
   backgroundColorAtom,
   backgroundTransparentCenterAtom,
@@ -83,9 +88,14 @@ export function AppearanceEffect() {
   const { color, mode } = useAppearanceColor();
   const pathname = usePathname();
   const transparentCenterSetting = useAtomValue(loadedTransparentCenterAtom);
+  const loggedIn = useLoggedIn();
+  const pendingRememberMeChoice = useAtomValue(pendingRememberMeChoiceAtom);
+  // The login page at "/" needs an opaque center so the login box is readable.
+  const showingLogin = !loggedIn || pendingRememberMeChoice;
   const transparent =
-    transparentCenterSetting === "all" ||
-    (transparentCenterSetting === "dashboard" && pathname === "/");
+    !(showingLogin && pathname === "/") &&
+    (transparentCenterSetting === "all" ||
+      (transparentCenterSetting === "dashboard" && pathname === "/"));
   const imageId = useAtomValue(loadedBackgroundImageAtom);
   const preview = useAtomValue(backgroundFilterPreviewAtom);
   const storedBlur = useAtomValue(loadedBlurAtom);
@@ -97,9 +107,13 @@ export function AppearanceEffect() {
   const lighten = clampFilter(preview.lighten ?? storedLighten, 100);
   const sepia = clampFilter(preview.sepia ?? storedSepia, 100);
   const images = useBackgroundImages().data;
-  const imageUrl = imageId
-    ? images?.find((image) => image.id === imageId)?.url
-    : undefined;
+  const isCustom = imageId === CUSTOM_BACKGROUND_IMAGE_ID;
+  const customUrl = useCustomBackgroundUrl(isCustom).data;
+  const imageUrl = isCustom
+    ? (customUrl ?? undefined)
+    : imageId
+      ? images?.find((image) => image.id === imageId)?.url
+      : undefined;
 
   useEffect(() => {
     const { body, documentElement } = document;

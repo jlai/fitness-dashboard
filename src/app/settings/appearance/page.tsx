@@ -15,11 +15,23 @@ import {
   ImageListItemBar,
   Slider,
   Stack,
+  Paper,
 } from "@mui/material";
-import { useAtom, useAtomValue, type WritableAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom, type WritableAtom } from "jotai";
 import { useMemo, useState } from "react";
 
-import type { BackgroundImage } from "@/config/background-images";
+import { useDriveAuthEnabled } from "@/api/auth";
+import { ImagePreview, ImageUpload } from "@/components/image-upload";
+import {
+  CUSTOM_BACKGROUND_IMAGE_ID,
+  type BackgroundImage,
+} from "@/config/background-images";
+import {
+  CUSTOM_BACKGROUND_MAX_DIMENSION,
+  CUSTOM_BACKGROUND_QUALITY,
+  useCustomBackgroundActions,
+  useCustomBackgroundUrl,
+} from "@/storage/custom-background";
 import {
   backgroundColorAtom,
   backgroundImageAtom,
@@ -196,10 +208,113 @@ function BackgroundImageTile({
         alt=""
         loading="lazy"
         referrerPolicy="no-referrer"
-        style={{ height: 120, objectFit: "cover", width: "100%" }}
+        style={{ aspectRatio: "4 / 3", objectFit: "cover", width: "100%" }}
       />
       <ImageListItemBar title={title} position="below" />
     </ImageListItem>
+  );
+}
+
+function NoImageTile({
+  selected,
+  onSelect,
+}: {
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const storedColor = useAtomValue(backgroundColorAtom);
+  const color = isHexColor(storedColor) ? storedColor : undefined;
+
+  return (
+    <ImageListItem
+      component="button"
+      type="button"
+      aria-label="No background image"
+      aria-pressed={selected}
+      onClick={onSelect}
+      sx={{
+        cursor: "pointer",
+        padding: 0,
+        border: 3,
+        borderColor: selected ? "primary.main" : "transparent",
+        borderRadius: 1,
+        overflow: "hidden",
+        background: "none",
+        color: "inherit",
+      }}
+    >
+      <Box
+        sx={{
+          width: "100%",
+          aspectRatio: "4 / 3",
+          background: color ?? DEFAULT_BACKGROUND,
+        }}
+      />
+      <ImageListItemBar title="No image" position="below" />
+    </ImageListItem>
+  );
+}
+
+function CustomImageTile({
+  previewUrl,
+  selected,
+  onSelect,
+}: {
+  previewUrl?: string | null;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <ImageListItem
+      component="button"
+      type="button"
+      aria-label="Custom image"
+      aria-pressed={selected}
+      onClick={onSelect}
+      sx={{
+        cursor: "pointer",
+        padding: 0,
+        border: 3,
+        borderColor: selected ? "primary.main" : "transparent",
+        borderRadius: 1,
+        overflow: "hidden",
+        background: "none",
+        color: "inherit",
+      }}
+    >
+      <ImagePreview previewUrl={previewUrl} />
+      <ImageListItemBar title="Custom image" position="below" />
+    </ImageListItem>
+  );
+}
+
+function CustomImageUpload({
+  previewUrl,
+  selected,
+}: {
+  previewUrl?: string | null;
+  selected: boolean;
+}) {
+  const setImageId = useSetAtom(backgroundImageAtom);
+  const { upload, remove } = useCustomBackgroundActions();
+
+  return (
+    <ImageUpload
+      previewUrl={previewUrl}
+      helperText="Custom images are stored in Google Drive and use up to a few megabytes of your storage quota."
+      maxDimension={CUSTOM_BACKGROUND_MAX_DIMENSION}
+      quality={CUSTOM_BACKGROUND_QUALITY}
+      onUpload={async (jpeg) => {
+        await upload(jpeg);
+        await setImageId(CUSTOM_BACKGROUND_IMAGE_ID);
+      }}
+      onRemove={async () => {
+        await remove();
+        if (selected) {
+          await setImageId(undefined);
+        }
+      }}
+    />
   );
 }
 
@@ -208,12 +323,22 @@ function ImageCredit({ image }: { image: BackgroundImage }) {
     return null;
   }
 
-  return image.sourceUrl ? (
-    <a href={image.sourceUrl} target="_blank" rel="noopener noreferrer">
-      {image.credit}
-    </a>
-  ) : (
-    <span>{image.credit}</span>
+  return (
+    <span>
+      Image by{" "}
+      {image.sourceUrl ? (
+        <a
+          href={image.sourceUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ textDecoration: "underline" }}
+        >
+          {image.credit}
+        </a>
+      ) : (
+        image.credit
+      )}
+    </span>
   );
 }
 
@@ -388,6 +513,9 @@ function BackgroundImageSettings() {
   const [imageId, setImageId] = useAtom(backgroundImageAtom);
   const { data: images, isError, isLoading } = useBackgroundImages();
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const driveEnabled = useDriveAuthEnabled();
+  const customSelected = imageId === CUSTOM_BACKGROUND_IMAGE_ID;
+  const { data: customUrl } = useCustomBackgroundUrl(true);
 
   const allTags = useMemo(
     () => [...new Set((images ?? []).flatMap((image) => image.tags))].sort(),
@@ -410,15 +538,7 @@ function BackgroundImageSettings() {
     );
 
   return (
-    <SettingsRow
-      title="Background image"
-      component="div"
-      action={
-        <Button onClick={() => void setImageId(undefined)} disabled={!imageId}>
-          Remove image
-        </Button>
-      }
-    >
+    <SettingsRow title="Background image" component="div">
       <Stack spacing={2} className="mt-2">
         {isLoading && <span>Loading images…</span>}
         {isError && <span role="alert">Unable to load background images.</span>}
@@ -430,7 +550,18 @@ function BackgroundImageSettings() {
             onToggle={toggleTag}
           />
         )}
-        <ImageList cols={3} gap={12} sx={{ margin: 0 }}>
+        <ImageList cols={5} gap={8} sx={{ margin: 0 }}>
+          <NoImageTile
+            selected={!imageId}
+            onSelect={() => void setImageId(undefined)}
+          />
+          {driveEnabled && (
+            <CustomImageTile
+              previewUrl={customUrl}
+              selected={customSelected}
+              onSelect={() => void setImageId(CUSTOM_BACKGROUND_IMAGE_ID)}
+            />
+          )}
           {visibleImages.map((image) => (
             <BackgroundImageTile
               key={image.id}
@@ -440,6 +571,11 @@ function BackgroundImageSettings() {
             />
           ))}
         </ImageList>
+        {driveEnabled && customSelected && (
+          <Paper elevation={2} sx={{padding: 2}}>
+            <CustomImageUpload previewUrl={customUrl} selected={customSelected} />
+          </Paper>
+        )}
         {imageId && <TransparentCenterSettings />}
         {imageId && <BackgroundImageFilters />}
         {images

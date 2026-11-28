@@ -56,6 +56,9 @@ function resolveUrl(url: string) {
  * Parse the contents of the background images JSON file. Invalid entries
  * are dropped rather than failing the whole list.
  */
+/** Reserved id for the user's uploaded image (stored in Google Drive). */
+export const CUSTOM_BACKGROUND_IMAGE_ID = "custom";
+
 export function parseBackgroundImages(json: unknown): BackgroundImage[] {
   if (!Array.isArray(json)) {
     return [];
@@ -66,7 +69,11 @@ export function parseBackgroundImages(json: unknown): BackgroundImage[] {
 
   for (const entry of json) {
     const result = backgroundImageSchema.safeParse(entry);
-    if (!result.success || seen.has(result.data.id)) {
+    if (
+      !result.success ||
+      result.data.id === CUSTOM_BACKGROUND_IMAGE_ID ||
+      seen.has(result.data.id)
+    ) {
       continue;
     }
 
