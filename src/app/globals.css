@@ -93,6 +93,14 @@ body.has-background-image .app-content {
   background: var(--app-content-background);
 }
 
+/* Keep the About page readable when the selected image shows through. */
+body.has-background-image.has-transparent-center .about-page {
+  margin-block: 16px;
+  padding: 24px;
+  border-radius: 4px;
+  background: var(--app-bar-background);
+}
+
 /*
  * Solid, full-width control bar (dashboard, food logger) when the transparent
  * center would show the image through it.

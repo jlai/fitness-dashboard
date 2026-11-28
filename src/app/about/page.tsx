@@ -12,7 +12,7 @@ import { CONTACT_INFO_LINK, PRIVACY_POLICY_LINK, TOS_LINK } from "@/config";
 
 export default function AboutPage() {
   return (
-    <Container maxWidth="md" className="space-y-8">
+    <Container maxWidth="md" className="about-page space-y-8">
       <section className="space-y-4">
         <Typography variant="h4">Introduction</Typography>
         <Typography variant="body2">

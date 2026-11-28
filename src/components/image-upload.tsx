@@ -2,6 +2,7 @@
 
 import DeleteIcon from "@mui/icons-material/Delete";
 import UploadIcon from "@mui/icons-material/Upload";
+import { Image as ImageIcon } from "@material-symbols-svg/react/icons/image";
 import {
   Box,
   Button,
@@ -9,7 +10,7 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
-import { useState, type ChangeEvent } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 
 import { resizeImageToJpeg } from "@/utils/image-resize";
 
@@ -70,7 +71,7 @@ export function ImagePreview({
           style={{ width: "100%", height: "100%", objectFit: "cover" }}
         />
       ) : (
-        <UploadIcon fontSize="large" color="action" />
+        <ImageIcon fontSize="large" color="action" />
       )}
       {loading && <LoadingOverlay />}
     </Box>
@@ -99,6 +100,7 @@ export function ImageUpload({
   helperText?: string;
 }) {
   const [busy, setBusy] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const run = async (func: () => Promise<void>, errorText: string) => {
     setBusy(true);
@@ -128,9 +130,29 @@ export function ImageUpload({
 
   return (
     <Stack spacing={1} alignItems="flex-start">
-      <Box sx={{ width: "100%", maxWidth: 160 }}>
-        <ImagePreview previewUrl={previewUrl} loading={busy} />
-      </Box>
+      {previewUrl ? (
+        <Box sx={{ width: "100%", maxWidth: 160 }}>
+          <ImagePreview previewUrl={previewUrl} loading={busy} />
+        </Box>
+      ) : (
+        <Box
+          component="button"
+          type="button"
+          aria-label="Choose image to upload"
+          disabled={disabled || busy}
+          onClick={() => inputRef.current?.click()}
+          sx={{
+            width: "100%",
+            maxWidth: 160,
+            p: 0,
+            border: 0,
+            background: "none",
+            cursor: disabled || busy ? "default" : "pointer",
+          }}
+        >
+          <ImagePreview loading={busy} />
+        </Box>
+      )}
       <Stack
         direction="row"
         spacing={1}
@@ -146,17 +168,13 @@ export function ImageUpload({
         >
           {previewUrl ? "Replace image" : "Upload image"}
           <input
+            ref={inputRef}
             type="file"
             accept="image/png,image/jpeg,.png,.jpg,.jpeg"
             hidden
             onChange={(e) => void handleChange(e)}
           />
         </Button>
-        {helperText && (
-          <Typography variant="body2" color="text.secondary">
-            {helperText}
-          </Typography>
-        )}
         {onRemove && previewUrl && (
           <Button
             startIcon={<DeleteIcon />}
@@ -167,6 +185,11 @@ export function ImageUpload({
           </Button>
         )}
       </Stack>
+      {helperText && (
+        <Typography variant="body2" color="text.secondary">
+          {helperText}
+        </Typography>
+      )}
     </Stack>
   );
 }
