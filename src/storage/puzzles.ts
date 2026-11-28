@@ -5,6 +5,7 @@ import { atom } from "jotai";
 import {
   isTilePuzzleId,
   mergePuzzles,
+  readLocalCompletedPuzzleDates,
   readLocalPuzzles,
   writeLocalPuzzles,
 } from "@/app/(dashboard)/tiles/puzzle/puzzle-state";
@@ -30,11 +31,31 @@ export const syncPuzzlesAtom = atom(null, async (get, set) => {
   const data = await get(puzzlesBlobAtom);
   // Read localStorage only now, so moves saved while loading are included
   const merged = mergePuzzles(readLocalPuzzles(), data.puzzles);
-  if (merged.local) {
-    writeLocalPuzzles(merged.local);
+  const completedPuzzleDates = [
+    ...new Set([
+      ...(data.completedPuzzleDates ?? []),
+      ...readLocalCompletedPuzzleDates(),
+    ]),
+  ].sort();
+  if (
+    merged.local ||
+    completedPuzzleDates.some(
+      (date) => !readLocalCompletedPuzzleDates().includes(date),
+    )
+  ) {
+    writeLocalPuzzles(merged.local ?? readLocalPuzzles(), completedPuzzleDates);
   }
-  if (merged.remote) {
-    await set(puzzlesBlobAtom, { puzzles: merged.remote });
+  if (
+    merged.remote ||
+    completedPuzzleDates.length !== (data.completedPuzzleDates ?? []).length ||
+    completedPuzzleDates.some(
+      (date, index) => date !== data.completedPuzzleDates?.[index],
+    )
+  ) {
+    await set(puzzlesBlobAtom, {
+      puzzles: merged.remote ?? data.puzzles,
+      completedPuzzleDates,
+    });
   }
 });
 
@@ -50,6 +71,7 @@ export const removeSavedPuzzlesAtom = atom(
     if (data.puzzles.some((puzzle) => matches(puzzle.id))) {
       await set(puzzlesBlobAtom, {
         puzzles: data.puzzles.filter((puzzle) => !matches(puzzle.id)),
+        completedPuzzleDates: data.completedPuzzleDates,
       });
     }
   },

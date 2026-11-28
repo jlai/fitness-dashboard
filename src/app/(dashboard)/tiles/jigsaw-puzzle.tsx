@@ -1,5 +1,6 @@
 import {
   Alert,
+  CircularProgress,
   Chip,
   DialogActions,
   DialogContent,
@@ -57,6 +58,7 @@ import {
   parsePuzzleLayout,
   parsePuzzleRecord,
   pieceKey,
+  readLocalCompletedPuzzleDates,
   readRawPuzzleRecords,
   subscribePuzzleRecords,
   unlockedPieceKeys,
@@ -134,9 +136,20 @@ function usePuzzleDate() {
 }
 
 /** Whether the viewed day is recent enough to play (even if the puzzle started earlier). */
-function useIsPuzzleAvailable() {
+function usePuzzleAvailability() {
   const selectedDay = useSelectedDay();
-  return isPuzzleDateAvailable(formatAsDate(selectedDay));
+  const date = formatAsDate(selectedDay);
+  const completedDates = useSyncExternalStore(
+    subscribePuzzleRecords,
+    readLocalCompletedPuzzleDates,
+    () => [],
+  );
+  const oldCompleted =
+    !isPuzzleDateAvailable(date) && completedDates.includes(date);
+  return {
+    available: isPuzzleDateAvailable(date) || oldCompleted,
+    oldCompleted,
+  };
 }
 
 interface PuzzleImageData {
@@ -220,12 +233,12 @@ function usePuzzleKey(
   image: PuzzleImageData | undefined,
 ): PuzzleKey | undefined {
   const date = usePuzzleDate();
-  const available = useIsPuzzleAvailable();
+  const { available, oldCompleted } = usePuzzleAvailability();
   const numPieces = settings.puzzlePieces ?? 20;
   const allowRotation = settings.puzzleRotation ?? false;
   return useMemo(
     () =>
-      image && available
+      image && available && !oldCompleted
         ? { date, imageUrl: image.url, numPieces, allowRotation }
         : undefined,
     [date, available, image, numPieces, allowRotation],
@@ -315,9 +328,6 @@ function WithUnlockedFraction({
 }
 
 const EMPTY_PUZZLE_MESSAGES = {
-  ready: "Click to start the puzzle",
-  loading: "Loading…",
-  "no-images": "Puzzle image URL is not configured",
   unavailable: "Puzzle is not available for this date",
 };
 
@@ -401,7 +411,20 @@ function PuzzleAutoStart({ puzzleKey }: { puzzleKey: PuzzleKey }) {
 
 /** Before the puzzle is started, keep the tile generic and hide its image. */
 function PuzzleNotStarted() {
-  return <EmptyPuzzle status="ready" />;
+  const [showSpinner, setShowSpinner] = useState(false);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setShowSpinner(true), 500);
+    return () => window.clearTimeout(timeout);
+  }, []);
+
+  return (
+    <div className="flex size-full items-center justify-center">
+      {showSpinner && (
+        <CircularProgress size={24} aria-label="Puzzle preview initializing" />
+      )}
+    </div>
+  );
 }
 
 const LAYOUT_CANVAS_SIZE = 600;
@@ -501,10 +524,22 @@ function drawLayout(
   }
 
   const bounds = layoutBounds(layout, pieces);
-  const scale = Math.min(
+  const fitScale = Math.min(
     canvas.width / bounds.width,
     canvas.height / bounds.height,
   );
+  // Keep a sparse preview proportional to how much of the puzzle is
+  // unlocked. In particular, fitting one isolated piece to the canvas makes
+  // it look like a full image, so cap its size at roughly one fifth of the
+  // tile. As more pieces unlock, let the preview grow naturally.
+  const coverage = Math.max(
+    0.2,
+    Math.sqrt(pieces.length / (layout.nx * layout.ny)),
+  );
+  const maxScale =
+    (Math.min(canvas.width, canvas.height) * coverage) /
+    Math.max(bounds.width, bounds.height);
+  const scale = Math.min(fitScale, maxScale);
   const offsetX = (canvas.width - bounds.width * scale) / 2;
   const offsetY = (canvas.height - bounds.height * scale) / 2;
   const outlines = createPieceOutlines(
@@ -586,29 +621,33 @@ function PuzzleTileOverlay({
   solved,
   goalId,
   minFraction,
+  layout,
+  seed,
 }: {
   solved: boolean;
   goalId: string | undefined;
   minFraction: number;
+  layout: PuzzleLayout | null;
+  seed: string;
 }) {
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
       {solved ? (
-        <Chip color="success" label="Puzzle solved" />
-      ) : (
+        <Chip color="success" label="Puzzle solved!" />
+      ) : goalId && layout ? (
         <WithUnlockedFraction goalId={goalId} minFraction={minFraction}>
-          {(fraction, goal) => (
-            <Chip
-              color="primary"
-              label={
-                goal
-                  ? `Puzzle · ${Math.floor(fraction * 100)}% unlocked`
-                  : "Puzzle"
-              }
-            />
+          {(fraction) => (
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              className="rounded bg-background/70 px-2 py-1"
+            >
+              {unlockedPieceKeys(layout.nx, layout.ny, fraction, seed).size} of{" "}
+              {layout.nx * layout.ny} pieces unlocked
+            </Typography>
           )}
         </WithUnlockedFraction>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -656,6 +695,8 @@ function PuzzleTileBody({
         solved={Boolean(record?.solved)}
         goalId={goalId}
         minFraction={minFraction}
+        layout={layout ?? null}
+        seed={puzzleKey?.date ?? ""}
       />
     </div>
   );
@@ -665,22 +706,26 @@ export default function JigsawPuzzleTileContent() {
   const [settings] =
     useTileSettings<JigsawPuzzleTileSettings>(DEFAULT_SETTINGS);
   const { image, isLoading, isNotAvailable } = useTileImage();
-  const available = useIsPuzzleAvailable();
+  const { available, oldCompleted } = usePuzzleAvailability();
   const synced = useSyncPuzzlesOnLoad();
   const theme = useTheme();
   const isSmallScreen = useMediaQuery(theme.breakpoints.down("sm"));
 
-  let content: React.ReactNode = (
-    <EmptyPuzzle
-      status={
-        isLoading ? "loading" : isNotAvailable ? "unavailable" : "no-images"
-      }
-    />
+  let content: React.ReactNode = isLoading ? (
+    <PuzzleNotStarted />
+  ) : isNotAvailable ? (
+    <EmptyPuzzle status="unavailable" />
+  ) : (
+    <div className="size-full" />
   );
-  if (!available) {
+  if (!available || (oldCompleted && !isLoading && !image)) {
     content = <PuzzleTooOld />;
   } else if (image && synced) {
-    content = <PuzzleTileBody settings={settings} image={image} />;
+    content = oldCompleted ? (
+      <PuzzleImage image={image} />
+    ) : (
+      <PuzzleTileBody settings={settings} image={image} />
+    );
   }
 
   return (
@@ -900,7 +945,7 @@ function SettingsTab({ props }: { props: RenderDialogContentProps }) {
           <FormRow>
             <CheckboxElement
               name="puzzleRotation"
-              label="Random rotation (harder)"
+              label="Randomize rotation (click to rotate pieces)"
             />
           </FormRow>
         </FormRows>
@@ -929,6 +974,7 @@ function PuzzleDialogContent(props: RenderDialogContentProps) {
   const [settings] =
     useTileSettings<JigsawPuzzleTileSettings>(DEFAULT_SETTINGS);
   const { image, isLoading, isNotAvailable } = useTileImage();
+  const { oldCompleted } = usePuzzleAvailability();
   const puzzleKey = usePuzzleKey(settings, image);
   const date = usePuzzleDate();
   const selectedDay = useSelectedDay();
@@ -945,7 +991,11 @@ function PuzzleDialogContent(props: RenderDialogContentProps) {
   const [tab, setTab] = useState<DialogTab>("puzzle");
   // Without an image there is no puzzle to show
   const activeTab =
-    image && puzzleKey ? tab : isNotAvailable ? "puzzle" : "settings";
+    image && (puzzleKey || oldCompleted)
+      ? tab
+      : isNotAvailable
+        ? "puzzle"
+        : "settings";
 
   return (
     <>
@@ -962,7 +1012,9 @@ function PuzzleDialogContent(props: RenderDialogContentProps) {
         <Tab
           value="puzzle"
           label="Puzzle"
-          disabled={(!image || !puzzleKey) && !isNotAvailable}
+          disabled={
+            (!image || (!puzzleKey && !oldCompleted)) && !isNotAvailable
+          }
         />
         <Tab value="settings" label="Settings" />
       </Tabs>
@@ -970,9 +1022,13 @@ function PuzzleDialogContent(props: RenderDialogContentProps) {
         <DialogContent>
           <Alert severity="error">Puzzle is not available for this date.</Alert>
         </DialogContent>
+      ) : activeTab === "puzzle" && oldCompleted && !isLoading && !image ? (
+        <DialogContent>
+          <PuzzleTooOld />
+        </DialogContent>
       ) : activeTab === "puzzle" && isLoading ? (
         <DialogContent>
-          <EmptyPuzzle status="loading" />
+          <PuzzleNotStarted />
         </DialogContent>
       ) : activeTab === "puzzle" && image && puzzleKey ? (
         <PuzzleTab
@@ -981,6 +1037,10 @@ function PuzzleDialogContent(props: RenderDialogContentProps) {
           settings={settings}
           props={props}
         />
+      ) : activeTab === "puzzle" && image && oldCompleted ? (
+        <DialogContent className="h-[70vh] min-h-[300px]">
+          <PuzzleImage image={image} fit="contain" />
+        </DialogContent>
       ) : (
         <SettingsTab props={props} />
       )}

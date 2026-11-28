@@ -29,6 +29,16 @@ function backgroundImagesOrigin() {
   return new URL(value).origin;
 }
 
+/** Origin of the configured puzzle image endpoint. */
+function puzzleImageOrigin() {
+  const value = process.env.NEXT_PUBLIC_PUZZLE_IMAGE_URL?.trim();
+  if (!value || !isAllowedScriptSrcUrl(value)) {
+    return undefined;
+  }
+
+  return new URL(value).origin;
+}
+
 function isAllowedScriptSrcUrl(value: string) {
   if (!value || /[;,'"\\]/.test(value)) {
     return false;
@@ -118,6 +128,7 @@ export function buildContentSecurityPolicy(nonce?: string) {
       "data:",
       "https://tile.openstreetmap.org",
       "https://*.tile.opentopomap.org",
+      puzzleImageOrigin(),
       ...extraImgSrc(),
     ],
     "frame-src": [
@@ -129,6 +140,7 @@ export function buildContentSecurityPolicy(nonce?: string) {
     "connect-src": [
       "self",
       googleHealthApiUrl(),
+      puzzleImageOrigin(),
       backgroundImagesOrigin(),
       "https://www.googleapis.com",
       "https://accounts.google.com/gsi/",

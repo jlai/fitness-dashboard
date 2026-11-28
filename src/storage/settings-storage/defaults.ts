@@ -161,7 +161,7 @@ export function createDefaultFlexGoalsData(): FlexGoalsData {
 }
 
 export function createDefaultPuzzlesData(): PuzzlesData {
-  return { puzzles: [] };
+  return { puzzles: [], completedPuzzleDates: [] };
 }
 
 export function createDefaultSettingsData(): SettingsData {

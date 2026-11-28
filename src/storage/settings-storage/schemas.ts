@@ -347,10 +347,13 @@ export const puzzleSchema = z.object({
 
 export type PuzzlesData = {
   puzzles: StoredPuzzle[];
+  /** Every date on which a puzzle has been completed, retained indefinitely. */
+  completedPuzzleDates?: string[];
 };
 
 export const puzzlesDataSchema = z.object({
   puzzles: z.array(puzzleSchema),
+  completedPuzzleDates: z.array(goalDateSchema).optional(),
 }) as z.ZodType<PuzzlesData>;
 
 export const dashboardsStoredSchema = storedDataSchema(dashboardsDataSchema);

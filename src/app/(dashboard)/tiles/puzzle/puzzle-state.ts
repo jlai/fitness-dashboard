@@ -50,6 +50,8 @@ export const MAX_PUZZLE_AGE_DAYS = 10;
 const WEEKLY_PUZZLE_EXTRA_DAYS = 6;
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+let completedDatesRaw: string | null | undefined;
+let completedDatesSnapshot: string[] = [];
 
 /** A stored puzzle is identified by its tile and day. */
 export function puzzleId(tileId: string, date: string) {
@@ -83,6 +85,27 @@ function parseStore(raw: string | null | undefined): LocalPuzzle[] {
   } catch {
     return [];
   }
+}
+
+/** Completed dates in the local copy; dates are retained indefinitely. */
+export function readLocalCompletedPuzzleDates(): string[] {
+  const raw = readRawPuzzleRecords();
+  if (raw === completedDatesRaw) {
+    return completedDatesSnapshot;
+  }
+  completedDatesRaw = raw;
+  try {
+    const value: unknown = JSON.parse(raw ?? "null")?.completedPuzzleDates;
+    completedDatesSnapshot = Array.isArray(value)
+      ? value.filter(
+          (date): date is string =>
+            typeof date === "string" && DATE_PATTERN.test(date),
+        )
+      : [];
+  } catch {
+    completedDatesSnapshot = [];
+  }
+  return completedDatesSnapshot;
 }
 
 function absoluteUrl(url: string) {
@@ -191,6 +214,10 @@ function notifyChange() {
 /** Replace (or, with no record, remove) a puzzle, dropping expired ones. */
 function writePuzzle(id: string, record?: PuzzleRecord) {
   try {
+    const completedPuzzleDates = readLocalCompletedPuzzleDates();
+    if (record?.solved && !completedPuzzleDates.includes(record.date)) {
+      completedPuzzleDates.push(record.date);
+    }
     const puzzles = parseStore(readRawPuzzleRecords()).filter(
       (entry) =>
         entry.id !== id &&
@@ -202,7 +229,10 @@ function writePuzzle(id: string, record?: PuzzleRecord) {
     if (record) {
       puzzles.push({ ...record, id });
     }
-    localStorage.setItem(PUZZLE_STORAGE_KEY, JSON.stringify({ puzzles }));
+    localStorage.setItem(
+      PUZZLE_STORAGE_KEY,
+      JSON.stringify({ puzzles, completedPuzzleDates }),
+    );
   } catch {
     // Storage full or unavailable; the puzzle still works for this session
   }
@@ -247,9 +277,25 @@ export function readLocalPuzzles(): StoredPuzzle[] {
   return puzzles;
 }
 
-export function writeLocalPuzzles(puzzles: StoredPuzzle[]) {
+export function writeLocalPuzzles(
+  puzzles: StoredPuzzle[],
+  completedPuzzleDates?: string[],
+) {
   try {
-    localStorage.setItem(PUZZLE_STORAGE_KEY, JSON.stringify({ puzzles }));
+    localStorage.setItem(
+      PUZZLE_STORAGE_KEY,
+      JSON.stringify({
+        puzzles,
+        completedPuzzleDates: [
+          ...new Set([
+            ...(completedPuzzleDates ?? readLocalCompletedPuzzleDates()),
+            ...puzzles
+              .filter((puzzle) => puzzle.solved)
+              .map((puzzle) => puzzle.date),
+          ]),
+        ],
+      }),
+    );
   } catch {
     // Storage full or unavailable; settings still hold the puzzles
   }
