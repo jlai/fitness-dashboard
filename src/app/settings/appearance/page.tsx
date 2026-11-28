@@ -496,12 +496,6 @@ function TransparentCenterSettings() {
           label="On all pages"
         />
       </RadioGroup>
-      {value && (
-        <Alert severity="warning">
-          Showing the image through the page content may make text and charts
-          harder to read.
-        </Alert>
-      )}
     </FormControl>
   );
 }
@@ -572,8 +566,11 @@ function BackgroundImageSettings() {
           ))}
         </ImageList>
         {driveEnabled && customSelected && (
-          <Paper elevation={2} sx={{padding: 2}}>
-            <CustomImageUpload previewUrl={customUrl} selected={customSelected} />
+          <Paper elevation={2} sx={{ padding: 2 }}>
+            <CustomImageUpload
+              previewUrl={customUrl}
+              selected={customSelected}
+            />
           </Paper>
         )}
         {imageId && <TransparentCenterSettings />}
