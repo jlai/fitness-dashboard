@@ -56,6 +56,11 @@ export {
   clientOnlyFoodsStoredSchema,
   clientOnlyFavoriteFoodsStoredSchema,
   settingsStoredSchema,
+  flexGoalSchema,
+  flexGoalsDataSchema,
+  flexGoalsStoredSchema,
+  type FlexGoal,
+  type FlexGoalsData,
   type DashboardsData,
   type ClientOnlyGoalsData,
   type MealsData,
@@ -79,4 +84,5 @@ export {
   createDefaultClientOnlyFoodsData,
   createDefaultClientOnlyFavoriteFoodsData,
   createDefaultSettingsData,
+  createDefaultFlexGoalsData,
 } from "./defaults";

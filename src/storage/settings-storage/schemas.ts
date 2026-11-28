@@ -13,6 +13,16 @@ import type {
   WeightUnitSystem,
 } from "@/api/user";
 import type { UserTile } from "@/storage/tiles";
+import {
+  FLEX_GOAL_DIRECTIONS,
+  FLEX_GOAL_MEASURES,
+  FLEX_GOAL_MIN_TIME_BASES,
+  FLEX_GOAL_PERIODS,
+  FLEX_GOAL_STAT_IDS,
+  FLEX_GOAL_UNITS,
+  type FlexGoal,
+  type FlexGoalsData,
+} from "@/flex-goals/types";
 
 import type { StoredData } from "./types";
 
@@ -271,6 +281,43 @@ export const settingsDataSchema = z.object({
   settings: settingsPrefsSchema,
 }) as z.ZodType<SettingsData>;
 
+const goalValueSchema = z.number().finite().nonnegative();
+
+const goalDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+export const flexGoalSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]{1,64}$/),
+  name: z.string().max(100).optional(),
+  stat: z.enum(FLEX_GOAL_STAT_IDS),
+  period: z.enum(FLEX_GOAL_PERIODS),
+  measure: z.enum(FLEX_GOAL_MEASURES),
+  direction: z.enum(FLEX_GOAL_DIRECTIONS),
+  dailyTarget: goalValueSchema.optional(),
+  unit: z.enum(FLEX_GOAL_UNITS).optional(),
+  minimum: goalValueSchema.optional(),
+  target: goalValueSchema,
+  stretch: goalValueSchema.optional(),
+  startDate: goalDateSchema.optional(),
+  endDate: goalDateSchema.optional(),
+  minWorkoutMinutes: goalValueSchema.optional(),
+  minWorkoutBasis: z.enum(FLEX_GOAL_MIN_TIME_BASES).optional(),
+  resolution: z
+    .object({
+      status: z.enum(["completed", "failed"]),
+      level: z.enum(["none", "minimum", "target", "stretch"]),
+      value: z.number().finite(),
+      resolvedAt: z.iso.datetime(),
+      seenAt: z.iso.datetime().optional(),
+    })
+    .optional(),
+}) as z.ZodType<FlexGoal>;
+
+export type { FlexGoal, FlexGoalsData };
+
+export const flexGoalsDataSchema = z.object({
+  flexGoals: z.array(flexGoalSchema),
+}) as z.ZodType<FlexGoalsData>;
+
 export const dashboardsStoredSchema = storedDataSchema(dashboardsDataSchema);
 export const clientOnlyGoalsStoredSchema = storedDataSchema(
   clientOnlyGoalsDataSchema,
@@ -283,6 +330,7 @@ export const clientOnlyFavoriteFoodsStoredSchema = storedDataSchema(
   clientOnlyFavoriteFoodsDataSchema,
 );
 export const settingsStoredSchema = storedDataSchema(settingsDataSchema);
+export const flexGoalsStoredSchema = storedDataSchema(flexGoalsDataSchema);
 
 export type StoredDashboards = StoredData<DashboardsData>;
 export type StoredClientOnlyGoals = StoredData<ClientOnlyGoalsData>;
@@ -291,3 +339,4 @@ export type StoredClientOnlyFoods = StoredData<ClientOnlyFoodsData>;
 export type StoredClientOnlyFavoriteFoods =
   StoredData<ClientOnlyFavoriteFoodsData>;
 export type StoredSettings = StoredData<SettingsData>;
+export type StoredFlexGoals = StoredData<FlexGoalsData>;

@@ -16,20 +16,20 @@ import {
 import dayjs from "dayjs";
 import { CasinoOutlined } from "@mui/icons-material";
 import { Chance } from "chance";
-import { useAtomValue } from "jotai";
 
 import { formatAsDate } from "@/api/datetime";
-import {
-  ActiveMinutesTimeSeriesValue,
-  TimeSeriesResource,
-} from "@/api/times-series";
-import { getGoalsAtom } from "@/storage/goals";
-import { kilometersFromDistanceGoal } from "@/config/units";
 import { FormRow, FormRows } from "@/components/forms/form-row";
 
 import { useSelectedDay } from "../state";
 
-import { useSelectedDayTimeSeries } from "./common";
+import { resolveTileGoalId } from "@/flex-goals/built-in";
+import type { FlexGoal, FlexGoalStat } from "@/flex-goals/types";
+
+import {
+  FlexGoalsHelperText,
+  useFlexGoalOptions,
+  WithFlexGoalProgress,
+} from "./flex-goal-progress";
 import { RenderDialogContentProps, TileWithDialog } from "./tile-with-dialog";
 import { useTileSettings } from "./tile";
 
@@ -73,102 +73,73 @@ function SvgPlantWrapper({
 }
 
 interface PlantSettings {
-  goal: "steps" | "distance" | "calories-out" | "active-minutes";
+  /**
+   * Flex Goal id. Older tiles store a basic daily goal ("steps", etc.),
+   * which maps to the matching built-in Flex Goal.
+   */
+  goal: string;
   genus: GenusID | "random";
 }
 
 const DEFAULT_SETTINGS: PlantSettings = { goal: "steps", genus: "BushyPlant" };
 
-const PLANT_GOAL_RESOURCE: Record<PlantSettings["goal"], TimeSeriesResource> = {
-  steps: "steps",
-  "calories-out": "calories",
-  "active-minutes": "active-minutes",
-  distance: "distance",
+const PLANT_GOAL_TEXT: Partial<Record<FlexGoalStat, string>> = {
+  steps: "Meet your step goal to grow",
+  "calories-out": "Burn calories to grow",
+  distance: "Go the distance to grow",
 };
+
+function plantGoalText(goal: FlexGoal) {
+  return PLANT_GOAL_TEXT[goal.stat] ?? "Reach your goal to grow";
+}
 
 export default function PlantTileContent() {
   const day = useSelectedDay();
-  const stepsGoal = useAtomValue(getGoalsAtom("steps", "daily"));
-  const caloriesOutGoal = useAtomValue(getGoalsAtom("caloriesOut", "daily"));
-  const activeMinutesGoal = useAtomValue(
-    getGoalsAtom("activeMinutes", "daily"),
-  );
-  const distanceGoal = useAtomValue(getGoalsAtom("distance", "daily"));
   const [settings] = useTileSettings<PlantSettings>(DEFAULT_SETTINGS);
-  const dayValue = useSelectedDayTimeSeries<
-    string | ActiveMinutesTimeSeriesValue
-  >(PLANT_GOAL_RESOURCE[settings.goal]);
-
-  let progress = 0;
-  let text: string | undefined;
-
-  switch (settings.goal) {
-    case "steps":
-      {
-        const totalSteps = Number(dayValue ?? 0);
-        if (stepsGoal) {
-          progress = Math.min(1.0, totalSteps / stepsGoal.value);
-          text = "Meet your step goal to grow";
-        }
-      }
-      break;
-    case "calories-out":
-      {
-        const total = Number(dayValue ?? 0);
-        if (caloriesOutGoal) {
-          progress = Math.min(1.0, total / caloriesOutGoal.value);
-          text = "Burn calories to grow";
-        }
-      }
-      break;
-    case "active-minutes":
-      {
-        const total =
-          (dayValue as ActiveMinutesTimeSeriesValue | undefined)
-            ?.activeMinutes ?? 0;
-        if (activeMinutesGoal) {
-          progress = Math.min(1.0, total / activeMinutesGoal.value);
-          text = "Be active to grow";
-        }
-      }
-      break;
-    case "distance":
-      {
-        const total = Number(dayValue ?? 0);
-        if (distanceGoal) {
-          const goal = kilometersFromDistanceGoal(
-            distanceGoal.value,
-            distanceGoal.unit,
-          );
-          progress = Math.min(1.0, total / goal);
-          text = "Go the distance to grow";
-        }
-      }
-      break;
-  }
 
   return (
     <TileWithDialog
       dialogProps={{ maxWidth: "lg" }}
       dialogComponent={PlantDialogContent}
     >
-      <div className="flex flex-col h-full overflow-hidden">
-        <div className="flex-1 min-h-0 text-center align-middle">
-          {text && progress < 0.7 && (
-            <Typography variant="subtitle1" component="div" className="m-8">
-              {text}
-            </Typography>
-          )}
-        </div>
-        <div>
-          <SvgPlantWrapper
+      <WithFlexGoalProgress goalId={resolveTileGoalId(settings.goal)} day={day}>
+        {(progress, goal) => (
+          <PlantView
             genusId={settings.genus}
-            age={progress}
+            progress={progress ?? 0}
+            text={goal ? plantGoalText(goal) : undefined}
             seed={formatAsDate(day)}
           />
-        </div>
-      </div>
+        )}
+      </WithFlexGoalProgress>
     </TileWithDialog>
+  );
+}
+
+function PlantView({
+  genusId,
+  progress,
+  text,
+  seed,
+}: {
+  genusId: GenusID | "random";
+  progress: number;
+  text: string | undefined;
+  seed: string;
+}) {
+  return (
+    <div className="flex flex-col h-full overflow-hidden">
+      <div className="flex-1 min-h-0 text-center align-middle">
+        {text && progress < 0.7 && (
+          <Typography variant="subtitle1" component="div" className="m-8">
+            {text}
+          </Typography>
+        )}
+      </div>
+      <div>
+        <SvgPlantWrapper genusId={genusId} age={progress} seed={seed} />
+      </div>
+    </div>
   );
 }
 
@@ -181,25 +152,6 @@ function GenusPreview({ genusId }: { genusId: GenusID }) {
     </div>
   );
 }
-
-const PLANT_GOAL_OPTIONS = [
-  {
-    id: "steps",
-    label: "Steps",
-  },
-  {
-    id: "calories-out",
-    label: "Calories burned",
-  },
-  {
-    id: "active-minutes",
-    label: "Active minutes",
-  },
-  {
-    id: "distance",
-    label: "Distance",
-  },
-];
 
 const GENUS_OPTIONS = [
   {
@@ -238,6 +190,12 @@ const GENUS_OPTIONS = [
 function PlantDialogContent(props: RenderDialogContentProps) {
   const [settings, saveSettings] =
     useTileSettings<PlantSettings>(DEFAULT_SETTINGS);
+  const goalOptions = useFlexGoalOptions();
+  const goalId = resolveTileGoalId(settings.goal);
+  const defaultValues = {
+    ...settings,
+    goal: goalOptions.some((option) => option.id === goalId) ? goalId : "",
+  };
 
   const handleSubmit = (values: PlantSettings) => {
     saveSettings(values);
@@ -245,7 +203,7 @@ function PlantDialogContent(props: RenderDialogContentProps) {
   };
 
   return (
-    <FormContainer defaultValues={settings} onSuccess={handleSubmit}>
+    <FormContainer defaultValues={defaultValues} onSuccess={handleSubmit}>
       <DialogTitle>Plant</DialogTitle>
       <DialogContent>
         <Typography>
@@ -264,7 +222,8 @@ function PlantDialogContent(props: RenderDialogContentProps) {
             <SelectElement
               name="goal"
               label="Goal"
-              options={PLANT_GOAL_OPTIONS}
+              options={goalOptions}
+              helperText={<FlexGoalsHelperText />}
               fullWidth
             />
           </FormRow>

@@ -13,6 +13,8 @@ import {
 
 import { SettingsRow, SettingsTable } from "../common";
 
+import { FlexGoalsSettings } from "./flex-goals-settings";
+
 function GoalNumberField({
   value,
   unitLabel,
@@ -362,8 +364,13 @@ function ActivityGoalsSettings() {
 
 export default function GoalsSettingsPage() {
   return (
-    <SettingsTable>
-      <ActivityGoalsSettings />
-    </SettingsTable>
+    <>
+      <SettingsTable>
+        <FlexGoalsSettings />
+      </SettingsTable>
+      <SettingsTable>
+        <ActivityGoalsSettings />
+      </SettingsTable>
+    </>
   );
 }

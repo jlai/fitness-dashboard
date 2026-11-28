@@ -34,6 +34,7 @@ import {
   clientOnlyFavoriteFoodsStoredSchema,
   clientOnlyFoodsStoredSchema,
   clientOnlyGoalsStoredSchema,
+  flexGoalsStoredSchema,
   dashboardsStoredSchema,
   mealsStoredSchema,
   settingsStoredSchema,
@@ -87,6 +88,10 @@ const settingsBlobDefinitions: Record<
   },
   [SETTINGS_STORAGE_KEYS.settings]: {
     schema: settingsStoredSchema,
+    version: 1,
+  },
+  [SETTINGS_STORAGE_KEYS.flexGoals]: {
+    schema: flexGoalsStoredSchema,
     version: 1,
   },
 };

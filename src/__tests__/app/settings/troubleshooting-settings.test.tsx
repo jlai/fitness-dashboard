@@ -271,7 +271,7 @@ describe("Troubleshooting settings", () => {
     await waitFor(() =>
       expect(option("Dashboard tiles").textContent).toContain("3 items"),
     );
-    expect(option("Goals").textContent).toContain("1 item");
+    expect(option("^Goals").textContent).toContain("1 item");
     expect(option("Favorite foods").textContent).toContain("3 items");
     expect(option("Settings").textContent).toContain("1 item");
     expect(option("Meals").textContent).toContain("No items");

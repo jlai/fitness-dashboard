@@ -174,6 +174,14 @@ export const TILE_TYPES: Record<string, TileDefinition> = {
     w: 1,
     h: 1,
   },
+  goals: {
+    name: "Goals",
+    component: lazy(() => import("./goals")),
+    // Each goal checks the scopes for its own stat
+    scopes: [],
+    w: 2,
+    h: 2,
+  },
   activities: {
     name: "Activities",
     component: lazy(() => import("./activities")),

@@ -1,11 +1,28 @@
 import dayjs from "dayjs";
 
+import { healthUsersDataTypesDataPointsList } from "../../../generated/orval/fetch/google-health-api/users/users";
+
 import {
+  buildDatapointsQuery,
   isDataPointFromThisApp,
+  listDataPoints,
   isValidDataPointId,
   rollupPageSize,
 } from "@/api/datapoints";
 import { GOOGLE_OAUTH_CLIENT_ID } from "@/config";
+
+jest.mock(
+  "../../../generated/orval/fetch/google-health-api/users/users",
+  () => ({
+    healthUsersDataTypesDataPointsList: jest.fn(),
+  }),
+);
+
+const mockedList = jest.mocked(healthUsersDataTypesDataPointsList);
+
+function listResponse(dataPoints: unknown[], nextPageToken?: string) {
+  return { data: { dataPoints, nextPageToken } } as never;
+}
 
 const FIFTEEN_MINUTES = 900;
 const FIVE_MINUTES = 300;
@@ -101,5 +118,58 @@ describe("isDataPointFromThisApp", () => {
         dataSource: { application: { googleWebClientId: "other-client" } },
       }),
     ).toBe(false);
+  });
+});
+
+describe("listing exercises", () => {
+  const exercisePage = (count: number, offset: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      name: `users/me/dataTypes/exercise/dataPoints/ex-${offset + i}`,
+      exercise: {},
+    }));
+
+  beforeEach(() => {
+    mockedList.mockReset();
+  });
+
+  it("follows page tokens when there are more than 25 exercises", async () => {
+    mockedList
+      .mockResolvedValueOnce(listResponse(exercisePage(25, 0), "page-2"))
+      .mockResolvedValueOnce(listResponse(exercisePage(25, 25), "page-3"))
+      .mockResolvedValueOnce(listResponse(exercisePage(7, 50)));
+
+    const { dataPoints } = await listDataPoints("exercise", "some filter");
+
+    expect(dataPoints).toHaveLength(57);
+    expect(dataPoints[0].name).toMatch(/ex-0$/);
+    expect(dataPoints[56].name).toMatch(/ex-56$/);
+
+    expect(mockedList).toHaveBeenCalledTimes(3);
+    expect(mockedList.mock.calls.map(([, , params]) => params)).toEqual([
+      { filter: "some filter", pageSize: 25, pageToken: undefined },
+      { filter: "some filter", pageSize: 25, pageToken: "page-2" },
+      { filter: "some filter", pageSize: 25, pageToken: "page-3" },
+    ]);
+  });
+
+  it("loads every page through the datapoints query for a date range", async () => {
+    mockedList
+      .mockResolvedValueOnce(listResponse(exercisePage(25, 0), "page-2"))
+      .mockResolvedValueOnce(listResponse(exercisePage(1, 25)));
+
+    const query = buildDatapointsQuery(
+      "exercise",
+      dayjs("2026-11-01"),
+      dayjs("2026-12-01"),
+    );
+    const { dataPoints } = await (
+      query.queryFn as () => Promise<{ dataPoints: unknown[] }>
+    )();
+
+    expect(dataPoints).toHaveLength(26);
+    expect(mockedList).toHaveBeenCalledTimes(2);
+    expect(mockedList.mock.calls[0][2]?.filter).toBe(
+      'exercise.interval.civil_start_time >= "2026-11-01" AND exercise.interval.civil_start_time < "2026-12-01"',
+    );
   });
 });
