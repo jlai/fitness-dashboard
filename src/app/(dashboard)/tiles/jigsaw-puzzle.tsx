@@ -1,6 +1,5 @@
 import {
   Alert,
-  Button,
   Chip,
   DialogActions,
   DialogContent,
@@ -19,6 +18,7 @@ import {
   SelectElement,
 } from "react-hook-form-mui";
 import dayjs from "dayjs";
+import { useWatch } from "react-hook-form";
 import { atom, useAtomValue, useSetAtom } from "jotai";
 import React, {
   useEffect,
@@ -31,12 +31,15 @@ import React, {
 import { formatAsDate } from "@/api/datetime";
 import { useSelectedDay } from "@/app/(dashboard)/state";
 import { FormRow, FormRows } from "@/components/forms/form-row";
+import { showSuccessToast } from "@/components/toast";
 import { useUnits } from "@/config/units";
 import { PUZZLE_IMAGE_METADATA_URL, PUZZLE_IMAGE_URL } from "@/config";
 import { resolveTileGoalId } from "@/flex-goals/built-in";
 import type { FlexGoal } from "@/flex-goals/types";
 import { flexGoalLabel } from "@/flex-goals/units";
 import { allFlexGoalsAtom } from "@/storage/flex-goals";
+import { removeSavedPuzzlesAtom, syncPuzzlesAtom } from "@/storage/puzzles";
+import { logError } from "@/utils/log-error";
 
 import {
   FlexGoalsHelperText,
@@ -47,7 +50,8 @@ import {
 import { PuzzleBoard, type PuzzlePieceCounts } from "./puzzle/puzzle-board";
 import { createPieceOutlines } from "./puzzle/puzzle-shapes";
 import {
-  clearPuzzleRecord,
+  clearTilePuzzles,
+  hasTouchedPuzzles,
   isPuzzleDateAvailable,
   MAX_PUZZLE_AGE_DAYS,
   parsePuzzleLayout,
@@ -242,6 +246,48 @@ function usePuzzleRecord(puzzleKey: PuzzleKey | undefined) {
   );
 }
 
+/** Whether the player has moved a piece of any of this tile's puzzles. */
+function useHasTouchedPuzzles() {
+  const { id } = useTileData();
+  const raw = useSyncExternalStore(
+    subscribePuzzleRecords,
+    readRawPuzzleRecords,
+    () => null,
+  );
+  return hasTouchedPuzzles(raw, id);
+}
+
+/** Sync puzzles between localStorage and settings, returning a function to do so. */
+function useSyncPuzzles() {
+  const sync = useSetAtom(syncPuzzlesAtom);
+  return React.useCallback(() => {
+    return sync().catch((error: unknown) =>
+      logError("Unable to sync puzzles with settings", error),
+    );
+  }, [sync]);
+}
+
+/**
+ * Syncs when the tile loads so the newest puzzle progress, from this browser
+ * or from settings, is what the tile and dialog start from.
+ */
+function useSyncPuzzlesOnLoad() {
+  const sync = useSyncPuzzles();
+  const [synced, setSynced] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    void sync().finally(() => {
+      if (!cancelled) {
+        setSynced(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [sync]);
+  return synced;
+}
+
 /**
  * Share of puzzle pieces unlocked (0 to 1) based on progress toward the Flex
  * Goal for the period containing the viewed day. Without a goal, or if the
@@ -305,10 +351,11 @@ function PuzzleTooOld() {
 
 function PuzzleImage({
   image,
-  className = "",
+  fit = "cover",
 }: {
   image: PuzzleImageData;
-  className?: string;
+  /** "cover" fills and centers, cropping the edges; "contain" shows it all */
+  fit?: "cover" | "contain";
 }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
@@ -316,7 +363,7 @@ function PuzzleImage({
       src={image.url}
       alt="Jigsaw puzzle image"
       referrerPolicy="no-referrer"
-      className={`size-full rounded object-cover ${className}`}
+      className={`size-full rounded object-center ${fit === "cover" ? "object-cover" : "object-contain"}`}
     />
   );
 }
@@ -345,7 +392,6 @@ function PuzzleAutoStart({ puzzleKey }: { puzzleKey: PuzzleKey }) {
         puzzleKey={puzzleKey}
         unlockedFraction={1}
         keepUnlocked={false}
-        restartKey={0}
         onSolved={noop}
         onPieceCounts={noop}
       />
@@ -620,6 +666,7 @@ export default function JigsawPuzzleTileContent() {
     useTileSettings<JigsawPuzzleTileSettings>(DEFAULT_SETTINGS);
   const { image, isLoading, isNotAvailable } = useTileImage();
   const available = useIsPuzzleAvailable();
+  const synced = useSyncPuzzlesOnLoad();
   const theme = useTheme();
   const isSmallScreen = useMediaQuery(theme.breakpoints.down("sm"));
 
@@ -632,7 +679,7 @@ export default function JigsawPuzzleTileContent() {
   );
   if (!available) {
     content = <PuzzleTooOld />;
-  } else if (image) {
+  } else if (image && synced) {
     content = <PuzzleTileBody settings={settings} image={image} />;
   }
 
@@ -692,20 +739,24 @@ function PuzzleTab({
 }) {
   const { id } = useTileData();
   const record = usePuzzleRecord(puzzleKey);
-  const [restartKey, setRestartKey] = useState(0);
   const [counts, setCounts] = useState<PuzzlePieceCounts>();
   // Keep the board mounted after winning so the library's finish animation shows
   const [solvedThisSession, setSolvedThisSession] = useState(false);
   const goalId = usePuzzleGoalId(settings);
   const selectedDay = useSelectedDay();
   const isToday = selectedDay.isSame(dayjs(), "day");
+  const goal = useFlexGoal(goalId);
 
-  const restart = () => {
-    clearPuzzleRecord(id, puzzleKey.date);
-    setSolvedThisSession(false);
-    setCounts(undefined);
-    setRestartKey((key) => key + 1);
-  };
+  // Failed: the goal's period is over and not every piece was unlocked
+  const periodEnd = dayjs(puzzleKey.date).add(
+    goal?.period === "weekly" ? 6 : 0,
+    "day",
+  );
+  const failed =
+    !record?.solved &&
+    periodEnd.isBefore(dayjs(), "day") &&
+    counts !== undefined &&
+    counts.unlocked < counts.total;
 
   const showSolvedImage = record?.solved && !solvedThisSession;
 
@@ -719,7 +770,7 @@ function PuzzleTab({
         )}
         <div className="h-[70vh] min-h-[300px] shrink-0 overflow-hidden rounded border border-solid border-gray-400">
           {showSolvedImage ? (
-            <PuzzleImage image={image} />
+            <PuzzleImage image={image} fit="contain" />
           ) : (
             <WithUnlockedFraction goalId={goalId}>
               {(fraction) => (
@@ -728,7 +779,6 @@ function PuzzleTab({
                   puzzleKey={puzzleKey}
                   unlockedFraction={fraction}
                   keepUnlocked={goalId !== undefined}
-                  restartKey={restartKey}
                   onSolved={() => setSolvedThisSession(true)}
                   onPieceCounts={setCounts}
                 />
@@ -738,12 +788,14 @@ function PuzzleTab({
         </div>
         {image.credit && (
           <Typography variant="caption" color="text.secondary" align="right">
-            {record?.solved && image.sourceUrl ? (
+            Image by{" "}
+            {(record?.solved || failed) && image.sourceUrl ? (
               <Link
                 href={image.sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 color="inherit"
+                underline="always"
               >
                 {image.credit}
               </Link>
@@ -753,28 +805,35 @@ function PuzzleTab({
           </Typography>
         )}
       </DialogContent>
-      <DialogActions>
-        {/* Past puzzles can't be restarted until they are finished */}
-        {(isToday || record?.solved) && (
-          <Button onClick={restart}>
-            {record?.solved ? "Play again" : "Restart"}
-          </Button>
-        )}
-        {props.closeButton}
-      </DialogActions>
+      <DialogActions>{props.closeButton}</DialogActions>
     </>
   );
 }
 
-function SettingsTab({
-  props,
-  onSaved,
+/** Calls onChange with the form's values whenever they change. */
+function WatchSettings({
+  onChange,
 }: {
-  props: RenderDialogContentProps;
-  onSaved: () => void;
+  onChange: (values: JigsawPuzzleTileSettings) => void;
 }) {
+  const values = useWatch() as JigsawPuzzleTileSettings;
+  const { puzzlePieces, puzzleGoal, puzzleRotation } = values;
+  const latest = useRef(onChange);
+  useEffect(() => {
+    latest.current = onChange;
+  });
+  useEffect(() => {
+    latest.current({ puzzlePieces, puzzleGoal, puzzleRotation });
+  }, [puzzlePieces, puzzleGoal, puzzleRotation]);
+  return null;
+}
+
+function SettingsTab({ props }: { props: RenderDialogContentProps }) {
+  const { id } = useTileData();
   const [settings, saveSettings] =
     useTileSettings<JigsawPuzzleTileSettings>(DEFAULT_SETTINGS);
+  const removeSavedPuzzles = useSetAtom(removeSavedPuzzlesAtom);
+  const touched = useHasTouchedPuzzles();
   const goalOptions = usePuzzleGoalOptions();
   // Fall back to no goal if the selected Flex Goal was deleted or isn't daily/weekly
   const puzzleGoal = resolveTileGoalId(settings.puzzleGoal) ?? "none";
@@ -785,19 +844,43 @@ function SettingsTab({
       : "none",
   };
 
-  const handleSubmit = (values: JigsawPuzzleTileSettings) => {
-    saveSettings(values);
-    onSaved();
+  // What the form showed or last saved, to tell when a value really changed
+  const applied = useRef<JigsawPuzzleTileSettings>(defaultValues);
+
+  const handleChange = (values: JigsawPuzzleTileSettings) => {
+    const previous = applied.current;
+    if (
+      values.puzzlePieces === previous.puzzlePieces &&
+      values.puzzleGoal === previous.puzzleGoal &&
+      Boolean(values.puzzleRotation) === Boolean(previous.puzzleRotation)
+    ) {
+      return;
+    }
+    applied.current = values;
+
+    const startsNewPuzzle =
+      values.puzzlePieces !== previous.puzzlePieces ||
+      Boolean(values.puzzleRotation) !== Boolean(previous.puzzleRotation);
+    if (startsNewPuzzle) {
+      clearTilePuzzles(id);
+      removeSavedPuzzles(id).catch((error: unknown) =>
+        logError("Unable to remove puzzles from settings", error),
+      );
+      showSuccessToast("Puzzle reset");
+    }
+    saveSettings({ ...settings, ...values });
   };
 
   return (
-    <FormContainer defaultValues={defaultValues} onSuccess={handleSubmit}>
+    <FormContainer defaultValues={defaultValues}>
+      <WatchSettings onChange={handleChange} />
       <DialogContent>
-        <Alert severity="warning" className="mt-2">
-          Changing the number of pieces or random rotation starts a new puzzle
-          and discards your progress on the puzzle for the day you&apos;re
-          viewing.
-        </Alert>
+        {touched && (
+          <Alert severity="warning" className="mt-2">
+            Changing the number of pieces or random rotation starts a new puzzle
+            right away and discards your progress on this tile&apos;s puzzles.
+          </Alert>
+        )}
         <FormRows mt={2}>
           <FormRow alignItems="flex-start">
             <SelectElement
@@ -837,10 +920,7 @@ function SettingsTab({
           by Raketten1963.
         </Typography>
       </DialogContent>
-      <DialogActions>
-        {props.closeButton}
-        <Button type="submit">Save</Button>
-      </DialogActions>
+      <DialogActions>{props.closeButton}</DialogActions>
     </FormContainer>
   );
 }
@@ -853,10 +933,15 @@ function PuzzleDialogContent(props: RenderDialogContentProps) {
   const date = usePuzzleDate();
   const selectedDay = useSelectedDay();
   const setDialogOpen = useSetAtom(puzzleDialogOpenAtom);
+  const syncPuzzles = useSyncPuzzles();
   useEffect(() => {
     setDialogOpen(true);
-    return () => setDialogOpen(false);
-  }, [setDialogOpen]);
+    return () => {
+      setDialogOpen(false);
+      // The board saves to localStorage as it unmounts; sync those moves to settings
+      void syncPuzzles();
+    };
+  }, [setDialogOpen, syncPuzzles]);
   const [tab, setTab] = useState<DialogTab>("puzzle");
   // Without an image there is no puzzle to show
   const activeTab =
@@ -897,7 +982,7 @@ function PuzzleDialogContent(props: RenderDialogContentProps) {
           props={props}
         />
       ) : (
-        <SettingsTab props={props} onSaved={() => setTab("puzzle")} />
+        <SettingsTab props={props} />
       )}
     </>
   );

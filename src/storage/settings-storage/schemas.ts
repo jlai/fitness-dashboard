@@ -318,6 +318,41 @@ export const flexGoalsDataSchema = z.object({
   flexGoals: z.array(flexGoalSchema),
 }) as z.ZodType<FlexGoalsData>;
 
+/** A day's jigsaw puzzle for a tile; see PuzzleRecord in the puzzle tile. */
+export type StoredPuzzle = {
+  /** `${tileId}:${date}` */
+  id: string;
+  date: string;
+  imageUrl: string;
+  numPieces: number;
+  allowRotation?: boolean;
+  unlockedFraction?: number;
+  saved?: string;
+  solved?: boolean;
+  /** ISO time of the last user-initiated change; absent if never touched. */
+  updateTime?: string;
+};
+
+export const puzzleSchema = z.object({
+  id: z.string().regex(/^[A-Za-z0-9_-]{1,100}:\d{4}-\d{2}-\d{2}$/),
+  date: goalDateSchema,
+  imageUrl: z.string().max(2048),
+  numPieces: z.number().int().min(1).max(1000),
+  allowRotation: z.boolean().optional(),
+  unlockedFraction: z.number().min(0).max(1).optional(),
+  saved: z.string().max(1_000_000).optional(),
+  solved: z.boolean().optional(),
+  updateTime: z.iso.datetime().optional(),
+}) as z.ZodType<StoredPuzzle>;
+
+export type PuzzlesData = {
+  puzzles: StoredPuzzle[];
+};
+
+export const puzzlesDataSchema = z.object({
+  puzzles: z.array(puzzleSchema),
+}) as z.ZodType<PuzzlesData>;
+
 export const dashboardsStoredSchema = storedDataSchema(dashboardsDataSchema);
 export const clientOnlyGoalsStoredSchema = storedDataSchema(
   clientOnlyGoalsDataSchema,
@@ -331,6 +366,7 @@ export const clientOnlyFavoriteFoodsStoredSchema = storedDataSchema(
 );
 export const settingsStoredSchema = storedDataSchema(settingsDataSchema);
 export const flexGoalsStoredSchema = storedDataSchema(flexGoalsDataSchema);
+export const puzzlesStoredSchema = storedDataSchema(puzzlesDataSchema);
 
 export type StoredDashboards = StoredData<DashboardsData>;
 export type StoredClientOnlyGoals = StoredData<ClientOnlyGoalsData>;

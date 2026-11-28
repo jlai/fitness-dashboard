@@ -59,6 +59,11 @@ export {
   flexGoalSchema,
   flexGoalsDataSchema,
   flexGoalsStoredSchema,
+  puzzleSchema,
+  puzzlesDataSchema,
+  puzzlesStoredSchema,
+  type StoredPuzzle,
+  type PuzzlesData,
   type FlexGoal,
   type FlexGoalsData,
   type DashboardsData,
@@ -85,4 +90,5 @@ export {
   createDefaultClientOnlyFavoriteFoodsData,
   createDefaultSettingsData,
   createDefaultFlexGoalsData,
+  createDefaultPuzzlesData,
 } from "./defaults";

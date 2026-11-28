@@ -87,7 +87,6 @@ export function PuzzleBoard({
   puzzleKey,
   unlockedFraction,
   keepUnlocked,
-  restartKey,
   onSolved,
   onPieceCounts,
 }: {
@@ -97,8 +96,6 @@ export function PuzzleBoard({
   unlockedFraction: number;
   /** Remember the most pieces unlocked, so they stay unlocked if goals change */
   keepUnlocked: boolean;
-  /** Change to discard saved progress and start over */
-  restartKey: number;
   onSolved: () => void;
   onPieceCounts: (counts: PuzzlePieceCounts) => void;
 }) {
@@ -134,10 +131,15 @@ export function PuzzleBoard({
     const key = { date, imageUrl, numPieces, allowRotation };
     const record = parsePuzzleRecord(readRawPuzzleRecords(), tileId, key);
     let bestFraction = record?.unlockedFraction ?? 0;
+    // Only moves by the player change this
+    let updateTime = record?.updateTime;
 
-    const save = (solved = false) => {
+    const save = (solved = false, userInitiated = false) => {
       if (!jigsaw?.puzzle.polyPieces?.length) {
         return;
+      }
+      if (userInitiated) {
+        updateTime = new Date().toISOString();
       }
       jigsaw.save((saved) => {
         if (isUsableSave(saved)) {
@@ -146,6 +148,7 @@ export function PuzzleBoard({
             saved,
             solved,
             unlockedFraction: bestFraction || undefined,
+            updateTime,
           });
         }
       });
@@ -193,7 +196,7 @@ export function PuzzleBoard({
       }
       applyPieceLocks(jigsaw, unlocked);
 
-      // Reveal only after scattering and applying locks, including on restart.
+      // Reveal only after scattering and applying locks.
       if (jigsaw.state >= 50 && settledFrames < 3 && ++settledFrames === 3) {
         container.classList.remove(LOADING_CLASS);
       }
@@ -215,10 +218,10 @@ export function PuzzleBoard({
             instance.start();
           }
         },
-        onChanged: () => save(),
-        onMerged: () => save(),
+        onChanged: () => save(false, true),
+        onMerged: () => save(false, true),
         onWin: () => {
-          save(true);
+          save(true, true);
           latest.current.onSolved();
         },
       });
@@ -236,7 +239,7 @@ export function PuzzleBoard({
       }
       jigsaw?.destroy();
     };
-  }, [tileId, date, imageUrl, numPieces, allowRotation, restartKey]);
+  }, [tileId, date, imageUrl, numPieces, allowRotation]);
 
   return (
     <div

@@ -1,6 +1,11 @@
 import { Chance } from "chance";
 import dayjs from "dayjs";
 
+import {
+  puzzleSchema,
+  type StoredPuzzle,
+} from "@/storage/settings-storage/schemas";
+
 /** A day's puzzle for a Jigsaw puzzle tile, persisted in localStorage. */
 export interface PuzzleRecord {
   /** YYYY-MM-DD; each day has its own puzzle. */
@@ -17,6 +22,11 @@ export interface PuzzleRecord {
   /** Library save data (JSON string from JigsawPuzzle.save). */
   saved?: string;
   solved?: boolean;
+  /**
+   * ISO time of the player's last move, used to sync localStorage with
+   * settings and to tell whether the puzzle was touched. Absent until then.
+   */
+  updateTime?: string;
 }
 
 export type PuzzleKey = Pick<
@@ -31,7 +41,7 @@ export const PUZZLE_STORAGE_KEY = "jigsaw-puzzles";
 const CHANGE_EVENT = "jigsaw-puzzle-change";
 
 /** How many days back puzzles can still be played (and are kept). */
-export const MAX_PUZZLE_AGE_DAYS = 7;
+export const MAX_PUZZLE_AGE_DAYS = 10;
 
 /**
  * A weekly puzzle is dated the start of its week, so it can be this much
@@ -55,9 +65,9 @@ export function isPuzzleDateAvailable(date: string, now = dayjs()) {
   return age <= MAX_PUZZLE_AGE_DAYS;
 }
 
-type StoredPuzzle = Partial<PuzzleRecord> & { id: string };
+type LocalPuzzle = Partial<PuzzleRecord> & { id: string };
 
-function parseStore(raw: string | null | undefined): StoredPuzzle[] {
+function parseStore(raw: string | null | undefined): LocalPuzzle[] {
   if (!raw) {
     return [];
   }
@@ -66,7 +76,7 @@ function parseStore(raw: string | null | undefined): StoredPuzzle[] {
     const puzzles = JSON.parse(raw)?.puzzles;
     return Array.isArray(puzzles)
       ? puzzles.filter(
-          (entry): entry is StoredPuzzle =>
+          (entry): entry is LocalPuzzle =>
             typeof entry?.id === "string" && typeof entry.date === "string",
         )
       : [];
@@ -107,6 +117,12 @@ function isSavedDataForImage(saved: unknown, imageUrl: string) {
   }
 }
 
+function validUpdateTime(value: unknown) {
+  return typeof value === "string" && !Number.isNaN(Date.parse(value))
+    ? value
+    : undefined;
+}
+
 /**
  * Find a tile's puzzle for a day in the raw stored data, returning it only if
  * it matches the expected image and settings.
@@ -143,6 +159,7 @@ export function parsePuzzleRecord(
       record.unlockedFraction <= 1
         ? record.unlockedFraction
         : undefined,
+    updateTime: validUpdateTime(record.updateTime),
   };
 }
 
@@ -153,6 +170,18 @@ export function readRawPuzzleRecords(): string | null {
   } catch {
     return null;
   }
+}
+
+/** Whether the player has moved any piece of a tile's puzzles. */
+export function hasTouchedPuzzles(
+  raw: string | null | undefined,
+  tileId: string,
+) {
+  return parseStore(raw).some(
+    (entry) =>
+      entry.id.startsWith(`${tileId}:`) &&
+      validUpdateTime(entry.updateTime) !== undefined,
+  );
 }
 
 function notifyChange() {
@@ -186,6 +215,103 @@ export function savePuzzleRecord(tileId: string, record: PuzzleRecord) {
 
 export function clearPuzzleRecord(tileId: string, date: string) {
   writePuzzle(puzzleId(tileId, date));
+}
+
+/** Whether a stored puzzle belongs to the tile. */
+export function isTilePuzzleId(tileId: string, id: string) {
+  return id.startsWith(`${tileId}:`);
+}
+
+/** Discard all of a tile's puzzles, e.g. when its settings change. */
+export function clearTilePuzzles(tileId: string) {
+  try {
+    const puzzles = parseStore(readRawPuzzleRecords()).filter(
+      (entry) => !isTilePuzzleId(tileId, entry.id),
+    );
+    localStorage.setItem(PUZZLE_STORAGE_KEY, JSON.stringify({ puzzles }));
+  } catch {
+    // Storage unavailable
+  }
+  notifyChange();
+}
+
+/** The puzzles in localStorage that are valid to keep in settings. */
+export function readLocalPuzzles(): StoredPuzzle[] {
+  const puzzles: StoredPuzzle[] = [];
+  for (const entry of parseStore(readRawPuzzleRecords())) {
+    const parsed = puzzleSchema.safeParse(entry);
+    if (parsed.success) {
+      puzzles.push(parsed.data);
+    }
+  }
+  return puzzles;
+}
+
+export function writeLocalPuzzles(puzzles: StoredPuzzle[]) {
+  try {
+    localStorage.setItem(PUZZLE_STORAGE_KEY, JSON.stringify({ puzzles }));
+  } catch {
+    // Storage full or unavailable; settings still hold the puzzles
+  }
+  notifyChange();
+}
+
+function isKept(puzzle: StoredPuzzle) {
+  return isPuzzleDateAvailable(
+    puzzle.date,
+    dayjs().subtract(WEEKLY_PUZZLE_EXTRA_DAYS, "day"),
+  );
+}
+
+/** Newer last move first; a puzzle that was never touched is the oldest. */
+function compareUpdateTime(a: StoredPuzzle, b: StoredPuzzle) {
+  const aTime = a.updateTime ? Date.parse(a.updateTime) : 0;
+  const bTime = b.updateTime ? Date.parse(b.updateTime) : 0;
+  return aTime - bTime;
+}
+
+/**
+ * Reconcile puzzles in localStorage with those in settings: for each puzzle
+ * the one with the later `updateTime` wins (ties change nothing). Expired
+ * puzzles are dropped. Each result is set only if that side needs to change.
+ */
+export function mergePuzzles(
+  local: StoredPuzzle[],
+  remote: StoredPuzzle[],
+): { local?: StoredPuzzle[]; remote?: StoredPuzzle[] } {
+  const localById = new Map(local.map((puzzle) => [puzzle.id, puzzle]));
+  const remoteById = new Map(remote.map((puzzle) => [puzzle.id, puzzle]));
+  const localOut: StoredPuzzle[] = [];
+  const remoteOut: StoredPuzzle[] = [];
+  let localChanged = local.some((puzzle) => !isKept(puzzle));
+  let remoteChanged = remote.some((puzzle) => !isKept(puzzle));
+
+  for (const id of new Set([...localById.keys(), ...remoteById.keys()])) {
+    const l = localById.get(id);
+    const r = remoteById.get(id);
+    if (!isKept((l ?? r)!)) {
+      continue;
+    }
+
+    const order = l && r ? compareUpdateTime(l, r) : l ? 1 : -1;
+    if (order > 0) {
+      localOut.push(l!);
+      remoteOut.push(l!);
+      remoteChanged = true;
+    } else if (order < 0) {
+      localOut.push(r!);
+      remoteOut.push(r!);
+      localChanged = true;
+    } else {
+      localOut.push(l!);
+      remoteOut.push(r!);
+    }
+  }
+
+  return {
+    local: localChanged ? localOut : undefined,
+    remote: remoteChanged ? remoteOut : undefined,
+  };
 }
 
 /** Subscribe to puzzle record changes from this tab and other tabs. */

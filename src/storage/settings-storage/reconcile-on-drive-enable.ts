@@ -139,6 +139,8 @@ export function settingsStorageKeyLabel(key: SettingsStorageKey): string {
       return "settings";
     case "flex-goals":
       return "Flex Goals";
+    case "puzzles":
+      return "puzzles";
     default: {
       const _exhaustive: never = key;
       return _exhaustive;

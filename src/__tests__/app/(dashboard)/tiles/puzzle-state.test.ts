@@ -2,6 +2,8 @@ import dayjs from "dayjs";
 
 import {
   clearPuzzleRecord,
+  hasTouchedPuzzles,
+  mergePuzzles,
   parsePuzzleLayout,
   parsePuzzleRecord,
   isPuzzleDateAvailable,
@@ -236,5 +238,64 @@ describe("saves with no scale", () => {
     expect(
       parsePuzzleRecord(storeWith({ ...key, saved }), "tile-1", key)?.saved,
     ).toBeUndefined();
+  });
+});
+
+describe("updateTime", () => {
+  it("is read from the record and decides whether a tile was touched", () => {
+    const touched = storeWith({
+      ...key,
+      updateTime: "2026-11-26T10:00:00.000Z",
+    });
+    expect(parsePuzzleRecord(touched, "tile-1", key)?.updateTime).toBe(
+      "2026-11-26T10:00:00.000Z",
+    );
+    expect(hasTouchedPuzzles(touched, "tile-1")).toBe(true);
+    expect(hasTouchedPuzzles(touched, "tile-2")).toBe(false);
+    expect(hasTouchedPuzzles(storeWith(key), "tile-1")).toBe(false);
+    expect(hasTouchedPuzzles(null, "tile-1")).toBe(false);
+  });
+});
+
+describe("mergePuzzles", () => {
+  const today = dayjs().format("YYYY-MM-DD");
+  const puzzle = (updateTime?: string, saved = "x") => ({
+    id: `tile-1:${today}`,
+    date: today,
+    imageUrl: key.imageUrl,
+    numPieces: 20,
+    saved,
+    updateTime,
+  });
+
+  it("takes settings when they are newer", () => {
+    const remote = puzzle("2026-11-26T11:00:00.000Z", "remote");
+    const result = mergePuzzles([puzzle("2026-11-26T10:00:00.000Z")], [remote]);
+    expect(result.local).toEqual([remote]);
+    expect(result.remote).toBeUndefined();
+  });
+
+  it("takes localStorage when it is newer or settings lack it", () => {
+    const local = puzzle("2026-11-26T11:00:00.000Z", "local");
+    expect(mergePuzzles([local], [puzzle("2026-11-26T10:00:00.000Z")])).toEqual(
+      { local: undefined, remote: [local] },
+    );
+    expect(mergePuzzles([local], []).remote).toEqual([local]);
+    expect(mergePuzzles([], [local]).local).toEqual([local]);
+  });
+
+  it("treats an untouched puzzle as older and changes nothing on a tie", () => {
+    const touched = puzzle("2026-11-26T10:00:00.000Z", "touched");
+    expect(mergePuzzles([puzzle()], [touched]).local).toEqual([touched]);
+    expect(mergePuzzles([touched], [touched])).toEqual({
+      local: undefined,
+      remote: undefined,
+    });
+  });
+
+  it("drops expired puzzles", () => {
+    const old = { ...puzzle(), date: "2020-01-01", id: "tile-1:2020-01-01" };
+    expect(mergePuzzles([old], [])).toEqual({ local: [], remote: undefined });
+    expect(mergePuzzles([], [old])).toEqual({ local: undefined, remote: [] });
   });
 });

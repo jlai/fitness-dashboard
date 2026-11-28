@@ -8,6 +8,7 @@ import type {
   MealsData,
   SettingsData,
   FlexGoalsData,
+  PuzzlesData,
 } from "./schemas";
 
 const defaultDesktopTiles: Array<UserTile> = [
@@ -157,6 +158,10 @@ export function createDefaultClientOnlyFavoriteFoodsData(): ClientOnlyFavoriteFo
 
 export function createDefaultFlexGoalsData(): FlexGoalsData {
   return { flexGoals: [] };
+}
+
+export function createDefaultPuzzlesData(): PuzzlesData {
+  return { puzzles: [] };
 }
 
 export function createDefaultSettingsData(): SettingsData {

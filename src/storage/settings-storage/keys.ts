@@ -7,6 +7,7 @@ export const SETTINGS_STORAGE_KEYS = {
   clientOnlyFavoriteFoods: "client-only-favorite-foods",
   settings: "settings",
   flexGoals: "flex-goals",
+  puzzles: "puzzles",
 } as const;
 
 export type SettingsStorageKey =

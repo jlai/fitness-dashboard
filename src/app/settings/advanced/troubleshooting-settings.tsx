@@ -43,6 +43,7 @@ const EXPORT_LABELS = {
   [SETTINGS_STORAGE_KEYS.clientOnlyFavoriteFoods]: "Favorite foods",
   [SETTINGS_STORAGE_KEYS.settings]: "Settings",
   [SETTINGS_STORAGE_KEYS.flexGoals]: "Flex Goals",
+  [SETTINGS_STORAGE_KEYS.puzzles]: "Jigsaw puzzles",
 } satisfies Record<SettingsStorageKey, string>;
 
 const mealsWithoutSuspenseAtom = unwrap(mealsAtom);
@@ -66,6 +67,9 @@ const countSchemas = {
   }),
   [SETTINGS_STORAGE_KEYS.flexGoals]: z.object({
     flexGoals: z.array(z.unknown()),
+  }),
+  [SETTINGS_STORAGE_KEYS.puzzles]: z.object({
+    puzzles: z.array(z.unknown()),
   }),
 };
 
@@ -107,6 +111,10 @@ function itemCount(
     case SETTINGS_STORAGE_KEYS.flexGoals: {
       const result = countSchemas[key].safeParse(stored.data);
       return result.success ? result.data.flexGoals.length : null;
+    }
+    case SETTINGS_STORAGE_KEYS.puzzles: {
+      const result = countSchemas[key].safeParse(stored.data);
+      return result.success ? result.data.puzzles.length : null;
     }
   }
 }
