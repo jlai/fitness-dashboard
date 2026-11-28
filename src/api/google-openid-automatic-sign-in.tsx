@@ -1,5 +1,6 @@
 "use client";
 
+import { useAtomValue } from "jotai";
 import { useLayoutEffect } from "react";
 import { toast } from "mui-sonner";
 
@@ -11,6 +12,7 @@ import {
   createSession,
   getStayLoggedInMinutes,
   hasPersistedEncryptedHealthToken,
+  sessionRestorationPendingAtom,
   useOpenIdSignedIn,
 } from "./auth";
 import { setGoogleIdTokenCallback } from "./google-identity";
@@ -18,6 +20,7 @@ import { setGoogleIdTokenCallback } from "./google-identity";
 /** Initialize Google One Tap once on page load. */
 export function GoogleOpenIdAutomaticSignIn() {
   const alreadySignedIn = useOpenIdSignedIn();
+  const sessionRestorationPending = useAtomValue(sessionRestorationPendingAtom);
 
   useLayoutEffect(() => {
     setGoogleIdTokenCallback((response) => {
@@ -38,5 +41,8 @@ export function GoogleOpenIdAutomaticSignIn() {
     });
   }, []);
 
-  return <GoogleOneTap disabled={alreadySignedIn} />;
+  // Don't prompt (FedCM) until we know whether a valid session already exists.
+  return (
+    <GoogleOneTap disabled={alreadySignedIn || sessionRestorationPending} />
+  );
 }

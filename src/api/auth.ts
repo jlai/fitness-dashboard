@@ -72,6 +72,9 @@ export const pendingRememberMeChoiceAtom = atom(false);
 /** True while a persisted Health token is being restored on page load. */
 export const authTokenRestorationPendingAtom = atom(true);
 
+/** True until the session cookie check on page load has finished. */
+export const sessionRestorationPendingAtom = atom(true);
+
 /** Space-separated Google Health scopes from the latest access-token response. */
 export const grantedScopesAtom = atom<string | undefined>(undefined);
 
@@ -850,6 +853,7 @@ export const syncAuthTokenEffect = atomEffect((get, set) => {
   void (async () => {
     set(authTokenRestorationPendingAtom, hasPersistedEncryptedHealthToken());
     await restoreSessionFromCookie();
+    set(sessionRestorationPendingAtom, false);
     await restoreAccessToken();
     set(authTokenRestorationPendingAtom, false);
     await restoreDriveAccessToken();
