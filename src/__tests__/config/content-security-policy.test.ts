@@ -12,14 +12,44 @@ function scriptSrcDirective(csp: string) {
 
 describe("buildContentSecurityPolicy", () => {
   const originalExtraScriptSrc = process.env.NEXT_PUBLIC_CSP_EXTRA_SCRIPT_SRC;
+  const originalNewsIframeUrl = process.env.NEXT_PUBLIC_NEWS_IFRAME_URL;
 
   afterEach(() => {
+    if (originalNewsIframeUrl === undefined) {
+      delete process.env.NEXT_PUBLIC_NEWS_IFRAME_URL;
+    } else {
+      process.env.NEXT_PUBLIC_NEWS_IFRAME_URL = originalNewsIframeUrl;
+    }
     if (originalExtraScriptSrc === undefined) {
       delete process.env.NEXT_PUBLIC_CSP_EXTRA_SCRIPT_SRC;
     } else {
       process.env.NEXT_PUBLIC_CSP_EXTRA_SCRIPT_SRC = originalExtraScriptSrc;
     }
   });
+
+  it("allows the news embed origin only in frame-src", () => {
+    process.env.NEXT_PUBLIC_NEWS_IFRAME_URL =
+      "https://news.example.com/embed?category=updates";
+
+    const directives = buildContentSecurityPolicy().split("; ");
+    expect(
+      directives.filter((part) => part.includes("news.example.com")),
+    ).toEqual([
+      "frame-src 'self' https://accounts.google.com/gsi/ https://news.example.com",
+    ]);
+  });
+
+  it.each(["", "javascript:alert(1)", "data:text/html,news", "invalid-url"])(
+    "ignores an invalid news embed URL: %s",
+    (url) => {
+      process.env.NEXT_PUBLIC_NEWS_IFRAME_URL = url;
+      expect(
+        buildContentSecurityPolicy()
+          .split("; ")
+          .find((part) => part.startsWith("frame-src ")),
+      ).toBe("frame-src 'self' https://accounts.google.com/gsi/");
+    },
+  );
 
   it("allows Next.js scripts and MUI Emotion styles via nonce instead of unsafe-inline", () => {
     const csp = buildContentSecurityPolicy("test-nonce");

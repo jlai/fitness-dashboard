@@ -73,7 +73,8 @@ export const PRIVACY_POLICY_LINK = process.env.NEXT_PUBLIC_PRIVACY_POLICY_LINK;
 export const TOS_LINK = process.env.NEXT_PUBLIC_TOS_LINK;
 
 /** Link to what's new page */
-export const WHATS_NEW_LINK = process.env.NEXT_PUBLIC_WHATS_NEW_LINK;
+export const WHATS_NEW_LINK =
+  process.env.NEXT_PUBLIC_WHATS_NEW_LINK?.trim() || "/news";
 
 /**
  * ISO8601 timestamp of when the what's new content was last updated.

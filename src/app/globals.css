@@ -107,7 +107,8 @@ body.has-background-image.has-transparent-center .grid-control-bar {
 }
 
 /* The food logger bar is tighter than the dashboard one and sits lower. */
-body.has-background-image.has-transparent-center .grid-control-bar.food-log-bar {
+body.has-background-image.has-transparent-center
+  .grid-control-bar.food-log-bar {
   padding-block: 8px;
   margin-top: 16px;
   /* Offsets part of the page's space-y-8 gap above the food log. */
@@ -124,9 +125,30 @@ body.has-background-image .app-header {
  * container), separate it from the image with a solid border.
  */
 @media (min-width: 1280px) {
-  body.has-background-image:not(.has-transparent-center) .app-content {
+  body.has-background-image:not(.has-transparent-center)
+    .app-content:not(:has(.news-page)) {
     border-inline: 1px solid rgba(128, 128, 128, 0.5);
   }
+}
+
+/* Let News fill the viewport below the header, including any site notice. */
+body:has(.news-page) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+main:has(.news-page) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.app-content:has(.news-page) {
+  display: flex;
+  flex: 1;
+  max-width: none;
+  padding: 0;
 }
 
 /* jigsawpuzzlegame injects these in a <style> tag without a nonce, which

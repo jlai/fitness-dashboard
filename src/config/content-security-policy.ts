@@ -1,3 +1,5 @@
+import { getNewsIframeUrl } from "./news";
+
 const DEFAULT_GOOGLE_HEALTH_API_URL = "https://health.googleapis.com";
 
 const CSP_URL_PATTERN = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
@@ -92,6 +94,7 @@ function serializeContentSecurityPolicy(directives: CspDirectives) {
  */
 export function buildContentSecurityPolicy(nonce?: string) {
   const isDev = process.env.NODE_ENV === "development";
+  const newsIframeUrl = getNewsIframeUrl();
 
   const nonceOrUnsafeInline =
     nonce && !isDev ? `nonce-${nonce}` : "unsafe-inline";
@@ -117,7 +120,11 @@ export function buildContentSecurityPolicy(nonce?: string) {
       "https://*.tile.opentopomap.org",
       ...extraImgSrc(),
     ],
-    "frame-src": ["self", "https://accounts.google.com/gsi/"],
+    "frame-src": [
+      "self",
+      "https://accounts.google.com/gsi/",
+      newsIframeUrl ? new URL(newsIframeUrl).origin : undefined,
+    ],
     "frame-ancestors": ["none"],
     "connect-src": [
       "self",
