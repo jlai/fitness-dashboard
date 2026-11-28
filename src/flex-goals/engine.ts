@@ -1,7 +1,12 @@
 import dayjs, { Dayjs } from "dayjs";
 
 import { toCanonicalGoal } from "./goal-units";
-import { canChooseDirection, isPerDayOnlyStat, isTotalOnlyStat } from "./stats";
+import {
+  canChooseDirection,
+  isPerDayOnlyStat,
+  isTotalOnlyStat,
+  isWorkoutStat,
+} from "./stats";
 import type {
   FlexGoal,
   FlexGoalDirection,
@@ -17,6 +22,11 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Longest allowed timed goal, in days */
 export const MAX_TIMED_GOAL_DAYS = 180;
+
+/** Activity log goals are limited to a month of data. */
+export function maxTimedGoalDays(stat: FlexGoalStat) {
+  return isWorkoutStat(stat) ? 31 : MAX_TIMED_GOAL_DAYS;
+}
 
 /** How long a finished timed goal stays visible before it's archived */
 const ARCHIVE_AFTER_MS = 24 * 60 * 60 * 1000;
@@ -182,7 +192,9 @@ export function validateFlexGoal(goal: FlexGoal): string[] {
   return errors;
 }
 
-function validateTimedDates(goal: GoalSchedule): string[] {
+function validateTimedDates(
+  goal: GoalSchedule & Pick<FlexGoal, "stat">,
+): string[] {
   const { startDate, endDate } = goal;
   const isDate = (value: string | undefined): value is string =>
     value !== undefined && DATE_PATTERN.test(value) && dayjs(value).isValid();
@@ -195,8 +207,9 @@ function validateTimedDates(goal: GoalSchedule): string[] {
   if (days < 1) {
     return ["The deadline can't be before the start date"];
   }
-  if (days > MAX_TIMED_GOAL_DAYS) {
-    return [`Timed goals can't be longer than ${MAX_TIMED_GOAL_DAYS} days`];
+  const maxDays = maxTimedGoalDays(goal.stat);
+  if (days > maxDays) {
+    return [`Timed goals can't be longer than ${maxDays} days`];
   }
   return [];
 }

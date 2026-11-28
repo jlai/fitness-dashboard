@@ -25,7 +25,7 @@ import { DatePickerElement } from "react-hook-form-mui/date-pickers";
 import { FormRow, FormRows } from "@/components/forms/form-row";
 import { useUnits } from "@/config/units";
 import {
-  MAX_TIMED_GOAL_DAYS,
+  maxTimedGoalDays,
   measuresForPeriod,
   thresholdDirection,
   validateFlexGoal,
@@ -306,6 +306,7 @@ function useDependentFieldDefaults() {
 }
 
 function TimedGoalFields() {
+  const stat = useWatch<GoalFormValues, "stat">({ name: "stat" });
   const startDate = useWatch<GoalFormValues, "startDate">({
     name: "startDate",
   });
@@ -318,7 +319,7 @@ function TimedGoalFields() {
         label="Deadline"
         required
         minDate={startDate ?? undefined}
-        maxDate={startDate?.add(MAX_TIMED_GOAL_DAYS - 1, "day")}
+        maxDate={startDate?.add(maxTimedGoalDays(stat) - 1, "day")}
       />
     </FormRow>
   );

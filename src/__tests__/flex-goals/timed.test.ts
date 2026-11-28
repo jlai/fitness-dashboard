@@ -174,8 +174,49 @@ describe("timed goals", () => {
       ["The deadline can't be before the start date"],
     );
     expect(validateFlexGoal({ ...workoutGoal, endDate: "2027-06-01" })).toEqual(
-      ["Timed goals can't be longer than 180 days"],
+      ["Timed goals can't be longer than 31 days"],
     );
+  });
+
+  it.each(["exercises", "exercise-minutes"] as const)(
+    "limits timed %s goals to 31 inclusive days",
+    (stat) => {
+      const goal = { ...workoutGoal, stat, startDate: "2026-12-01" };
+      expect(validateFlexGoal({ ...goal, endDate: "2026-12-31" })).toEqual([]);
+      expect(validateFlexGoal({ ...goal, endDate: "2027-01-01" })).toEqual([
+        "Timed goals can't be longer than 31 days",
+      ]);
+    },
+  );
+
+  it.each([
+    "steps",
+    "distance",
+    "floors",
+    "calories-out",
+    "calories-in",
+    "active-zone-minutes",
+    "water",
+  ] as const)("keeps the 180-day limit for timed %s goals", (stat) => {
+    const start = dayjs("2026-12-01");
+    const goal: FlexGoal = {
+      ...workoutGoal,
+      stat,
+      measure: "average",
+      startDate: start.format("YYYY-MM-DD"),
+    };
+    expect(
+      validateFlexGoal({
+        ...goal,
+        endDate: start.add(179, "day").format("YYYY-MM-DD"),
+      }),
+    ).toEqual([]);
+    expect(
+      validateFlexGoal({
+        ...goal,
+        endDate: start.add(180, "day").format("YYYY-MM-DD"),
+      }),
+    ).toEqual(["Timed goals can't be longer than 180 days"]);
   });
 });
 
