@@ -31,6 +31,16 @@ GOOGLE_OAUTH_CLIENT_SECRET=secretgoeshere
 GOOGLE_OAUTH_REDIRECT_URI=http://localhost:3000
 ```
 
+The jigsaw puzzle uses date-templated image URLs. Configure the image URL and,
+optionally, a JSON metadata URL that returns `credit` and `sourceUrl` fields.
+The `{year}`, `{month}`, and `{day}` placeholders are replaced for the puzzle's
+date:
+
+```
+NEXT_PUBLIC_PUZZLE_IMAGE_URL=https://example.com/puzzles/{year}/{month}/{day}.jpg
+NEXT_PUBLIC_PUZZLE_IMAGE_METADATA_URL=https://example.com/puzzles/{year}/{month}/{day}.json
+```
+
 ## Generate keys
 
 Refresh tokens for Google Health are stored encrypted in the browser per Google's security requirements. In order to encrypt/decrypt them, you'll need to generate random encryption keys.

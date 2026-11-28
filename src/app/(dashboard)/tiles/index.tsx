@@ -182,6 +182,13 @@ export const TILE_TYPES: Record<string, TileDefinition> = {
     w: 2,
     h: 2,
   },
+  jigsawPuzzle: {
+    name: "Jigsaw puzzle",
+    component: lazy(() => import("./jigsaw-puzzle")),
+    scopes: [],
+    w: 2,
+    h: 2,
+  },
   activities: {
     name: "Activities",
     component: lazy(() => import("./activities")),

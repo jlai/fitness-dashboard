@@ -121,3 +121,9 @@ export const DEV_MODE_ENABLED = process.env.NEXT_PUBLIC_DEV_MODE === "true";
  */
 export const BACKGROUND_IMAGES_URL =
   process.env.NEXT_PUBLIC_BACKGROUND_IMAGES_URL?.trim() || undefined;
+
+/** Date-templated puzzle image and metadata endpoints. */
+export const PUZZLE_IMAGE_URL =
+  process.env.NEXT_PUBLIC_PUZZLE_IMAGE_URL?.trim() || undefined;
+export const PUZZLE_IMAGE_METADATA_URL =
+  process.env.NEXT_PUBLIC_PUZZLE_IMAGE_METADATA_URL?.trim() || undefined;

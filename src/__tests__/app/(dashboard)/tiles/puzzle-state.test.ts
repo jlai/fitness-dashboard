@@ -1,0 +1,240 @@
+import dayjs from "dayjs";
+
+import {
+  clearPuzzleRecord,
+  parsePuzzleLayout,
+  parsePuzzleRecord,
+  isPuzzleDateAvailable,
+  puzzleId,
+  PUZZLE_STORAGE_KEY,
+  readRawPuzzleRecords,
+  savePuzzleRecord,
+  subscribePuzzleRecords,
+  unlockedPieceKeys,
+} from "@/app/(dashboard)/tiles/puzzle/puzzle-state";
+
+const key = {
+  date: "2026-11-26",
+  imageUrl: "https://example.com/forest.jpg",
+  numPieces: 20,
+  allowRotation: false,
+};
+
+function storeWith(...records: object[]) {
+  return JSON.stringify({
+    puzzles: records.map((record) => ({ id: "tile-1:2026-11-26", ...record })),
+  });
+}
+
+function savedFor(src: string) {
+  return JSON.stringify({ signature: "x", src, base: [2, 2, 100] });
+}
+
+describe("parsePuzzleRecord", () => {
+  it("returns a record matching today's puzzle", () => {
+    const saved = savedFor(key.imageUrl);
+    expect(
+      parsePuzzleRecord(
+        storeWith({ ...key, saved, solved: true }),
+        "tile-1",
+        key,
+      ),
+    ).toEqual({ ...key, saved, solved: true });
+  });
+
+  it("ignores records from another day, image or piece count", () => {
+    for (const change of [
+      { date: "2026-11-25" },
+      { imageUrl: "https://example.com/other.jpg" },
+      { numPieces: 50 },
+      { allowRotation: true },
+    ]) {
+      expect(
+        parsePuzzleRecord(storeWith({ ...key, ...change }), "tile-1", key),
+      ).toBeUndefined();
+    }
+  });
+
+  it("ignores puzzles for another tile or day", () => {
+    const raw = storeWith({ ...key });
+    expect(parsePuzzleRecord(raw, "tile-2", key)).toBeUndefined();
+    expect(
+      parsePuzzleRecord(raw, "tile-1", { ...key, date: "2026-11-25" }),
+    ).toBeUndefined();
+  });
+
+  it("drops save data for a different image source", () => {
+    const record = parsePuzzleRecord(
+      storeWith({ ...key, saved: savedFor("https://evil.example/x.jpg") }),
+      "tile-1",
+      key,
+    );
+    expect(record).toEqual({ ...key, saved: undefined, solved: false });
+  });
+
+  it("handles missing or malformed data", () => {
+    expect(parsePuzzleRecord(null, "tile-1", key)).toBeUndefined();
+    expect(parsePuzzleRecord("{not json", "tile-1", key)).toBeUndefined();
+    expect(parsePuzzleRecord('{"puzzles":5}', "tile-1", key)).toBeUndefined();
+    expect(
+      parsePuzzleRecord(storeWith({ ...key, saved: "{bad" }), "tile-1", key)
+        ?.saved,
+    ).toBeUndefined();
+  });
+});
+
+describe("puzzle record storage", () => {
+  const today = dayjs().format("YYYY-MM-DD");
+  const daysAgo = (days: number) =>
+    dayjs().subtract(days, "day").format("YYYY-MM-DD");
+  const todayKey = { ...key, date: today };
+
+  afterEach(() => localStorage.clear());
+
+  it("keeps every tile and day under one static key", () => {
+    const listener = jest.fn();
+    const unsubscribe = subscribePuzzleRecords(listener);
+
+    savePuzzleRecord("tile-1", { ...todayKey, solved: false });
+    savePuzzleRecord("tile-2", { ...todayKey, solved: true });
+    savePuzzleRecord("tile-1", { ...key, date: daysAgo(2), solved: false });
+
+    const stored = JSON.parse(localStorage.getItem(PUZZLE_STORAGE_KEY)!);
+    expect(stored.puzzles.map((p: { id: string }) => p.id).sort()).toEqual(
+      [
+        puzzleId("tile-1", today),
+        puzzleId("tile-2", today),
+        puzzleId("tile-1", daysAgo(2)),
+      ].sort(),
+    );
+    expect(
+      parsePuzzleRecord(readRawPuzzleRecords(), "tile-2", todayKey)?.solved,
+    ).toBe(true);
+
+    clearPuzzleRecord("tile-2", today);
+    expect(
+      parsePuzzleRecord(readRawPuzzleRecords(), "tile-2", todayKey),
+    ).toBeUndefined();
+    expect(
+      parsePuzzleRecord(readRawPuzzleRecords(), "tile-1", todayKey),
+    ).toBeDefined();
+    expect(listener).toHaveBeenCalledTimes(4);
+
+    unsubscribe();
+  });
+
+  it("drops puzzles too old to play when saving, keeping weekly ones", () => {
+    // Weekly puzzles are dated the start of the week, up to 6 days earlier
+    localStorage.setItem(
+      PUZZLE_STORAGE_KEY,
+      JSON.stringify({
+        puzzles: [
+          { id: puzzleId("tile-1", daysAgo(13)), date: daysAgo(13) },
+          { id: puzzleId("tile-1", daysAgo(14)), date: daysAgo(14) },
+        ],
+      }),
+    );
+    savePuzzleRecord("tile-1", { ...todayKey, solved: false });
+
+    const ids = JSON.parse(
+      localStorage.getItem(PUZZLE_STORAGE_KEY)!,
+    ).puzzles.map((p: { id: string }) => p.id);
+    expect(ids).toContain(puzzleId("tile-1", daysAgo(13)));
+    expect(ids).not.toContain(puzzleId("tile-1", daysAgo(14)));
+  });
+});
+
+describe("isPuzzleDateAvailable", () => {
+  const now = dayjs("2026-11-27T15:00:00");
+
+  it("allows today and the previous 7 days", () => {
+    expect(isPuzzleDateAvailable("2026-11-27", now)).toBe(true);
+    expect(isPuzzleDateAvailable("2026-11-20", now)).toBe(true);
+    expect(isPuzzleDateAvailable("2026-11-19", now)).toBe(false);
+  });
+
+  it("rejects malformed dates", () => {
+    expect(isPuzzleDateAvailable("yesterday", now)).toBe(false);
+  });
+});
+
+describe("unlockedPieceKeys", () => {
+  it("always unlocks at least one piece, all at the goal", () => {
+    expect(unlockedPieceKeys(5, 4, 0, "seed").size).toBe(1);
+    expect(unlockedPieceKeys(5, 4, 0.5, "seed").size).toBe(10);
+    expect(unlockedPieceKeys(5, 4, 0.99, "seed").size).toBe(19);
+    expect(unlockedPieceKeys(5, 4, 1, "seed").size).toBe(20);
+  });
+
+  it("keeps earlier pieces unlocked as progress increases", () => {
+    const quarter = unlockedPieceKeys(5, 4, 0.25, "2026-11-26");
+    const half = unlockedPieceKeys(5, 4, 0.5, "2026-11-26");
+    for (const piece of quarter) {
+      expect(half.has(piece)).toBe(true);
+    }
+  });
+
+  it("uses a different order on different days", () => {
+    const a = [...unlockedPieceKeys(5, 4, 0.5, "2026-11-26")].sort();
+    const b = [...unlockedPieceKeys(5, 4, 0.5, "2026-11-27")].sort();
+    expect(a).not.toEqual(b);
+  });
+});
+
+describe("parsePuzzleLayout", () => {
+  it("places each piece of a merged group relative to the group's canvas", () => {
+    // 2x2 puzzle, 200 wide image 100 tall, cells are 100x50 units
+    const saved = JSON.stringify({
+      base: [
+        2,
+        2,
+        200,
+        1,
+        0,
+        0,
+        400,
+        200,
+        [
+          [10, 20, 0, 0, 1, 0],
+          [300, 5, 1, 1],
+        ],
+      ],
+    });
+    const layout = parsePuzzleLayout(saved);
+    expect(layout?.cellWidth).toBe(100);
+    expect(layout?.cellHeight).toBe(50);
+    expect(layout?.pieces).toEqual([
+      { kx: 0, ky: 0, x: 60, y: 45, rotation: 0 },
+      { kx: 1, ky: 0, x: 160, y: 45, rotation: 0 },
+      { kx: 1, ky: 1, x: 350, y: 30, rotation: 0 },
+    ]);
+  });
+
+  it("swings a rotated group about the center of its canvas", () => {
+    // Rotation is saved as the third value of each group when enabled
+    const saved = JSON.stringify({
+      base: [2, 2, 200, 1, 1, 0, 400, 200, [[0, 0, 1, 0, 0, 1, 0]]],
+    });
+    expect(parsePuzzleLayout(saved)?.pieces).toEqual([
+      { kx: 0, ky: 0, x: 100, y: -25, rotation: 1 },
+      { kx: 1, ky: 0, x: 100, y: 75, rotation: 1 },
+    ]);
+  });
+
+  it("returns undefined for missing or malformed data", () => {
+    expect(parsePuzzleLayout(undefined)).toBeUndefined();
+    expect(parsePuzzleLayout("nope")).toBeUndefined();
+    expect(
+      parsePuzzleLayout(JSON.stringify({ base: [2, 2, 100] })),
+    ).toBeUndefined();
+  });
+});
+
+describe("saves with no scale", () => {
+  it("are dropped from the record", () => {
+    const saved = JSON.stringify({ src: key.imageUrl, base: [2, 2, 0] });
+    expect(
+      parsePuzzleRecord(storeWith({ ...key, saved }), "tile-1", key)?.saved,
+    ).toBeUndefined();
+  });
+});

@@ -128,3 +128,17 @@ body.has-background-image .app-header {
     border-inline: 1px solid rgba(128, 128, 128, 0.5);
   }
 }
+
+/* jigsawpuzzlegame injects these in a <style> tag without a nonce, which
+   the production CSP blocks, so they are duplicated here. */
+.polypiece {
+  position: absolute;
+  cursor: move;
+  transition: transform 0.1s ease-out;
+}
+
+.polypiece.moving {
+  transition:
+    left 1s ease-out,
+    top 1s ease-out;
+}
