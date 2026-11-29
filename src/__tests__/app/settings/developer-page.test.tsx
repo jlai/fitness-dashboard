@@ -22,6 +22,10 @@ const forceTokenRefresh = jest.fn();
 const useLoggedIn = jest.fn(() => false);
 const mockStorageSet = jest.fn();
 
+jest.mock("@/storage/settings", () => ({
+  featureFlagsAtom: jest.requireActual("jotai").atom([]),
+}));
+
 jest.mock("@/api/auth", () => ({
   createSession: (...args: Array<unknown>) => createSession(...args),
   saveEncryptedAuthTokens: (...args: Array<unknown>) =>
@@ -124,6 +128,17 @@ describe("DeveloperSettingsPage", () => {
     expect(screen.getByRole("textbox", { name: "OpenID token" })).toBeTruthy();
     expect(screen.getByRole("textbox", { name: "Health token" })).toBeTruthy();
     expect(screen.getByRole("textbox", { name: "Drive token" })).toBeTruthy();
+  });
+
+  it("adds and removes a feature flag", async () => {
+    await renderPageAndLoadStorage();
+    fireEvent.change(screen.getByRole("textbox", { name: "Flag name" }), {
+      target: { value: "FEATURE_X" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add flag" }));
+    const chip = await screen.findByRole("button", { name: "FEATURE_X" });
+    fireEvent.keyUp(chip, { key: "Delete" });
+    await waitFor(() => expect(screen.queryByText("FEATURE_X")).toBeNull());
   });
 
   it("shows stored settings blobs in tabs for each settings key", async () => {

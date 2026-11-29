@@ -191,6 +191,7 @@ export const nutritionMacroGoalsSchema = z.object({
 }) as z.ZodType<NutritionMacroGoals>;
 
 export type SettingsPrefs = {
+  featureFlags?: string[];
   weightUnit?: WeightUnitSystem;
   waterUnit?: WaterUnitSystem;
   distanceUnit?: DistanceUnitSystem;
@@ -231,6 +232,7 @@ export type SettingsPrefs = {
 
 export const settingsPrefsSchema = z
   .object({
+    featureFlags: z.array(z.string()).optional(),
     weightUnit: z.string().optional(),
     waterUnit: z.string().optional(),
     distanceUnit: z.string().optional(),

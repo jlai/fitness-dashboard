@@ -1,4 +1,5 @@
-import { createStore, type Atom } from "jotai";
+import { createStore, getDefaultStore, type Atom } from "jotai";
+import { featureFlags } from "@/storage/feature-flags";
 
 import {
   SettingsDistanceUnit,
@@ -56,6 +57,22 @@ describe("settings field atoms", () => {
     expect(blob.settings.weightUnit).toBe(
       SettingsWeightUnit.WEIGHT_UNIT_KILOGRAMS,
     );
+  });
+
+  it("persists concurrent flag changes alongside existing preferences", async () => {
+    const store = getDefaultStore();
+    await store.set(settingsBlobAtom, { settings: { mapStyle: "white" } });
+    expect(await featureFlags.listFeatureFlags()).toEqual([]);
+    await Promise.all([
+      featureFlags.setFeatureFlag("FEATURE_X"),
+      featureFlags.setFeatureFlag("FEATURE_Y"),
+      featureFlags.setFeatureFlag("FEATURE_X"),
+      featureFlags.removeFeatureFlag("FEATURE_Y"),
+    ]);
+    expect(await featureFlags.listFeatureFlags()).toEqual(["FEATURE_X"]);
+    expect(await store.get(settingsBlobAtom)).toEqual({
+      settings: { mapStyle: "white", featureFlags: ["FEATURE_X"] },
+    });
   });
 
   it("clears all unit overrides in a single write", async () => {

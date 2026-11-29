@@ -1,7 +1,7 @@
 "use client";
 
 import React, { FormEvent, useLayoutEffect, useState } from "react";
-import { Button, Tab, TextField } from "@mui/material";
+import { Button, Chip, Tab, TextField } from "@mui/material";
 import { TabContext, TabList, TabPanel } from "@mui/lab";
 import { useAtomValue } from "jotai";
 import { toast } from "mui-sonner";
@@ -48,6 +48,45 @@ import {
 import { isStoredDataEnvelope } from "@/storage/settings-storage/types";
 
 import { SettingsRow, SettingsTable } from "../common";
+import { featureFlags } from "@/storage/feature-flags";
+import { featureFlagsAtom } from "@/storage/settings";
+
+function FeatureFlagEditor() {
+  const flags = useAtomValue(featureFlagsAtom);
+  const [name, setName] = useState("");
+  const flag = name.trim();
+  const add = withErrorToaster(async (event: FormEvent) => {
+    event.preventDefault();
+    await featureFlags.setFeatureFlag(flag);
+    setName((current) => (current.trim() === flag ? "" : current));
+  }, "Failed to add feature flag");
+  const remove = withErrorToaster(
+    featureFlags.removeFeatureFlag,
+    "Failed to remove feature flag",
+  );
+
+  return (
+    <>
+      <div className="flex flex-wrap gap-2">
+        {flags.map((item) => (
+          <Chip key={item} label={item} onDelete={() => remove(item)} />
+        ))}
+      </div>
+      <form onSubmit={add} className="mt-2 flex items-center gap-2">
+        <TextField
+          label="Flag name"
+          size="small"
+          placeholder="FEATURE_X"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+        <Button type="submit" disabled={!flag || flags.includes(flag)}>
+          Add flag
+        </Button>
+      </form>
+    </>
+  );
+}
 
 const settingsStorageKeys = Object.values(SETTINGS_STORAGE_KEYS);
 
@@ -120,6 +159,9 @@ function DeveloperSettings() {
   return (
     <>
       <SettingsRow title="Developer settings"></SettingsRow>
+      <SettingsRow title="Feature flags" component="div">
+        <FeatureFlagEditor />
+      </SettingsRow>
       <SettingsRow
         title="Refresh OAuth token"
         action={

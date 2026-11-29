@@ -26,6 +26,7 @@ import { GoogleIdentityProvider } from "@/components/login/google-identity";
 import { GOOGLE_OAUTH_CLIENT_ID, loadGoogleClientId } from "@/config";
 import "@/config/zod";
 import { analyticsPingEffect } from "@/storage/analytics";
+import { featureFlags } from "@/storage/feature-flags";
 import {
   dateFormatAtomEffect,
   numberFormatAtomEffect,
@@ -46,6 +47,12 @@ const queryClient = new QueryClient({
 });
 
 function Setup({ children }: { children: React.ReactNode }) {
+  React.useEffect(() => {
+    window.fitnessDashboardFeatureFlags = featureFlags;
+    return () => {
+      delete window.fitnessDashboardFeatureFlags;
+    };
+  }, []);
   useHydrateAtoms([[queryClientAtom, queryClient]]);
   useAtom(syncAuthTokenEffect);
   useAtom(analyticsPingEffect);

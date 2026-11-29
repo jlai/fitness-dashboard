@@ -138,6 +138,8 @@ function createOptionalSettingsFieldAtom<T>(
 export const weightUnitAtom =
   createOptionalSettingsFieldAtom<WeightUnitSystem>("weightUnit");
 
+export const featureFlagsAtom = createSettingsFieldAtom("featureFlags", []);
+
 export const waterUnitAtom =
   createOptionalSettingsFieldAtom<WaterUnitSystem>("waterUnit");
 
