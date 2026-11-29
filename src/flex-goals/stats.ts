@@ -19,6 +19,7 @@ import type {
 import {
   ACTIVITY_AND_FITNESS_READONLY,
   NUTRITION_READONLY,
+  SLEEP_READONLY,
   type GoogleHealthScope,
 } from "@/config/google-health-scopes";
 
@@ -111,6 +112,15 @@ export const FLEX_GOAL_STATS: Record<FlexGoalStat, FlexGoalStatConfig> = {
     defaultDirection: "atLeast",
     toNumber: numeric,
   },
+  "sleep-logs": {
+    label: "Sleep logs",
+    totalLabel: "Qualifying sleep logs",
+    requiredScopes: [SLEEP_READONLY],
+    unitKind: "count",
+    countUnit: "logs",
+    defaultDirection: "atLeast",
+    toNumber: numeric,
+  },
   exercises: {
     label: "Activities logged",
     requiredScopes: [ACTIVITY_AND_FITNESS_READONLY],
@@ -140,7 +150,7 @@ export function isPerDayOnlyStat(stat: FlexGoalStat) {
 
 /** Workouts are only counted as a total over longer periods. */
 export function isTotalOnlyStat(stat: FlexGoalStat) {
-  return stat === "exercises";
+  return stat === "exercises" || stat === "sleep-logs";
 }
 
 /** Only calorie goals can be "at most"; everything else is "at least". */
@@ -149,7 +159,7 @@ export function canChooseDirection(stat: FlexGoalStat) {
 }
 
 export function isWorkoutStat(stat: FlexGoalStat) {
-  return FLEX_GOAL_STATS[stat].resource === undefined;
+  return stat === "exercises" || stat === "exercise-minutes";
 }
 
 export const MIN_TIME_BASIS_LABELS: Record<FlexGoalMinTimeBasis, string> = {

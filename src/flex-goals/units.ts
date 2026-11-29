@@ -8,6 +8,7 @@ import { FRACTION_DIGITS_0, FRACTION_DIGITS_1 } from "@/utils/number-formats";
 
 import { thresholdDirection } from "./engine";
 import { toCanonicalGoal } from "./goal-units";
+import { formatSleepWindowMinute } from "./sleep";
 import { FLEX_GOAL_STATS, MIN_TIME_BASIS_LABELS } from "./stats";
 import type { FlexGoal, FlexGoalStat } from "./types";
 
@@ -131,6 +132,15 @@ export function describeFlexGoal(storedGoal: FlexGoal, units: UnitPreferences) {
       basis && basis !== "duration"
         ? ` (${goal.minWorkoutMinutes}+ min in ${MIN_TIME_BASIS_LABELS[basis].toLowerCase()})`
         : ` (${goal.minWorkoutMinutes}+ min)`;
+  }
+
+  if (goal.stat === "sleep-logs") {
+    const criteria = [
+      goal.minSleepHours !== undefined && `${goal.minSleepHours}+ hours asleep`,
+      goal.sleepWindow &&
+        `bed by ${formatSleepWindowMinute(goal.sleepWindow[0])}, wake by ${formatSleepWindowMinute(goal.sleepWindow[1])}`,
+    ].filter(Boolean);
+    if (criteria.length) statLabel += ` (${criteria.join(", ")})`;
   }
 
   const isTimed = goal.period === "timed";

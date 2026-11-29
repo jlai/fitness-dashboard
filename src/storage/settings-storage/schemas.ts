@@ -19,6 +19,8 @@ import {
   FLEX_GOAL_MIN_TIME_BASES,
   FLEX_GOAL_PERIODS,
   FLEX_GOAL_STAT_IDS,
+  SLEEP_WINDOW_MIN,
+  SLEEP_WINDOW_MAX,
   FLEX_GOAL_UNITS,
   type FlexGoal,
   type FlexGoalsData,
@@ -287,6 +289,12 @@ const goalValueSchema = z.number().finite().nonnegative();
 
 const goalDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
+const sleepWindowMinute = z
+  .number()
+  .int()
+  .min(SLEEP_WINDOW_MIN)
+  .max(SLEEP_WINDOW_MAX);
+
 export const flexGoalSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]{1,64}$/),
   name: z.string().max(100).optional(),
@@ -301,6 +309,11 @@ export const flexGoalSchema = z.object({
   stretch: goalValueSchema.optional(),
   startDate: goalDateSchema.optional(),
   endDate: goalDateSchema.optional(),
+  minSleepHours: goalValueSchema.optional(),
+  sleepWindow: z
+    .tuple([sleepWindowMinute, sleepWindowMinute])
+    .refine(([start, end]) => start < end)
+    .optional(),
   minWorkoutMinutes: goalValueSchema.optional(),
   minWorkoutBasis: z.enum(FLEX_GOAL_MIN_TIME_BASES).optional(),
   resolution: z

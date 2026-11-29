@@ -8,11 +8,14 @@ import {
   DialogContent,
   DialogTitle,
   InputAdornment,
+  Paper,
+  Typography,
 } from "@mui/material";
 import dayjs, { Dayjs } from "dayjs";
-import { useSetAtom } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useRef, useState } from "react";
 import {
+  Controller,
   FormContainer,
   SelectElement,
   TextFieldElement,
@@ -27,6 +30,7 @@ import { useUnits } from "@/config/units";
 import {
   maxTimedGoalDays,
   measuresForPeriod,
+  periodsForStat,
   thresholdDirection,
   validateFlexGoal,
 } from "@/flex-goals/engine";
@@ -51,13 +55,19 @@ import {
   type FlexGoalStat,
   type FlexGoalUnit,
 } from "@/flex-goals/types";
-import { saveFlexGoalAtom } from "@/storage/flex-goals";
+import { DEFAULT_SLEEP_WINDOW } from "@/flex-goals/sleep";
+import {
+  saveFlexGoalAtom,
+  sleepFlexGoalsEnabledAtom,
+} from "@/storage/flex-goals";
 
 import {
   DAYS_UNITS,
   useGoalValueUnits,
   type GoalValueUnits,
 } from "@/flex-goals/units";
+
+import { SleepTimeControls } from "./sleep-time-controls";
 
 type NumberInput = number | string;
 
@@ -73,6 +83,8 @@ interface GoalFormValues {
   stretch: NumberInput;
   startDate: Dayjs | null;
   endDate: Dayjs | null;
+  minSleepHours: NumberInput;
+  sleepWindow: [number, number] | null;
   minWorkoutMinutes: NumberInput;
   minWorkoutBasis: FlexGoalMinTimeBasis;
 }
@@ -84,12 +96,12 @@ const STAT_OPTIONS = FLEX_GOAL_STAT_IDS.map((id) => ({
   label: FLEX_GOAL_STATS[id].label,
 }));
 
-const PERIOD_OPTIONS = [
-  { id: "daily", label: "Daily" },
-  { id: "weekly", label: "Weekly" },
-  { id: "monthly", label: "Monthly" },
-  { id: "timed", label: "Timed (by a deadline)" },
-];
+const PERIOD_LABELS: Record<FlexGoalPeriod, string> = {
+  daily: "Daily",
+  weekly: "Weekly",
+  monthly: "Monthly",
+  timed: "Timed (by a deadline)",
+};
 
 function measureLabel(measure: FlexGoalMeasure, stat: FlexGoalStat) {
   switch (measure) {
@@ -160,6 +172,8 @@ function goalToFormValues(
       stretch: "",
       startDate: today,
       endDate: today.endOf("week").startOf("day"),
+      minSleepHours: "",
+      sleepWindow: DEFAULT_SLEEP_WINDOW,
       minWorkoutMinutes: "",
       minWorkoutBasis: "duration",
     };
@@ -170,7 +184,9 @@ function goalToFormValues(
   return {
     name: goal.name ?? "",
     stat: goal.stat,
-    period: goal.period,
+    period: periodsForStat(goal.stat).includes(goal.period)
+      ? goal.period
+      : periodsForStat(goal.stat)[0],
     measure: goal.measure,
     direction: goal.direction,
     dailyTarget: toInput(goal.dailyTarget, goal.unit, unit),
@@ -181,6 +197,11 @@ function goalToFormValues(
     endDate: goal.endDate
       ? dayjs(goal.endDate)
       : today.endOf("week").startOf("day"),
+    minSleepHours: goal.minSleepHours ?? "",
+    sleepWindow:
+      goal.stat === "sleep-logs"
+        ? (goal.sleepWindow ?? null)
+        : DEFAULT_SLEEP_WINDOW,
     minWorkoutMinutes: goal.minWorkoutMinutes ?? "",
     minWorkoutBasis: goal.minWorkoutBasis ?? "duration",
   };
@@ -248,6 +269,10 @@ function formValuesToGoal(
     goal.minWorkoutBasis = values.minWorkoutBasis;
   }
 
+  if (values.stat === "sleep-logs") {
+    goal.minSleepHours = parseInput(values.minSleepHours);
+    if (values.sleepWindow) goal.sleepWindow = values.sleepWindow;
+  }
   return goal;
 }
 
@@ -298,7 +323,10 @@ function useDependentFieldDefaults() {
   }, [stat, setValue]);
 
   useEffect(() => {
-    const measures = measuresForPeriod(period, stat);
+    const periods = periodsForStat(stat);
+    const selectedPeriod = periods.includes(period) ? period : periods[0];
+    if (selectedPeriod !== period) setValue("period", selectedPeriod);
+    const measures = measuresForPeriod(selectedPeriod, stat);
     if (!measures.includes(getValues("measure"))) {
       setValue("measure", measures[0]);
     }
@@ -325,6 +353,40 @@ function TimedGoalFields() {
   );
 }
 
+function SleepGoalFields() {
+  return (
+    <Paper
+      component="section"
+      variant="outlined"
+      sx={{ p: 2, display: "grid", gap: 2 }}
+    >
+      <Typography component="h2" variant="h6">
+        Qualifying sleep logs
+      </Typography>
+      <p>
+        Only the main sleep of the night is counted. Naps and sleep logs
+        separated by more than an hour do not count towards minimum sleep time.
+      </p>
+      <FormRow>
+        <NumberField
+          name="minSleepHours"
+          label="Minimum hours asleep"
+          unitLabel="h"
+          helperText="Optional"
+        />
+      </FormRow>
+      <FormRow>
+        <Controller<GoalFormValues, "sleepWindow">
+          name="sleepWindow"
+          render={({ field }) => (
+            <SleepTimeControls value={field.value} onChange={field.onChange} />
+          )}
+        />
+      </FormRow>
+    </Paper>
+  );
+}
+
 function daysMeasureDescription(period: FlexGoalPeriod) {
   switch (period) {
     case "weekly":
@@ -337,6 +399,7 @@ function daysMeasureDescription(period: FlexGoalPeriod) {
 }
 
 function GoalEditorFields({ statUnits }: { statUnits: GoalValueUnits }) {
+  const sleepEnabled = useAtomValue(sleepFlexGoalsEnabledAtom);
   useDependentFieldDefaults();
   const stat = useWatch<GoalFormValues, "stat">({ name: "stat" });
   const period = useWatch<GoalFormValues, "period">({ name: "period" });
@@ -368,13 +431,18 @@ function GoalEditorFields({ statUnits }: { statUnits: GoalValueUnits }) {
         <SelectElement
           name="stat"
           label="Stat"
-          options={STAT_OPTIONS}
+          options={STAT_OPTIONS.filter(
+            (option) => sleepEnabled || option.id !== "sleep-logs",
+          )}
           className="min-w-[200px]"
         />
         <SelectElement
           name="period"
           label="Period"
-          options={PERIOD_OPTIONS}
+          options={periodsForStat(stat).map((id) => ({
+            id,
+            label: PERIOD_LABELS[id],
+          }))}
           className="min-w-[150px]"
         />
         <SelectElement
@@ -388,6 +456,7 @@ function GoalEditorFields({ statUnits }: { statUnits: GoalValueUnits }) {
         />
       </FormRow>
       {period === "timed" && <TimedGoalFields />}
+      {stat === "sleep-logs" && <SleepGoalFields />}
       {stat === "exercises" && (
         <FormRow alignItems="flex-start">
           <NumberField

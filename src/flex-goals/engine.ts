@@ -7,6 +7,7 @@ import {
   isTotalOnlyStat,
   isWorkoutStat,
 } from "./stats";
+import { FLEX_GOAL_PERIODS } from "./types";
 import type {
   FlexGoal,
   FlexGoalDirection,
@@ -85,6 +86,10 @@ export function getGoalPeriodRange(
   }
 }
 
+export function periodsForStat(stat: FlexGoalStat): readonly FlexGoalPeriod[] {
+  return stat === "sleep-logs" ? ["weekly", "monthly"] : FLEX_GOAL_PERIODS;
+}
+
 export function measuresForPeriod(
   period: FlexGoalPeriod,
   stat?: FlexGoalStat,
@@ -138,6 +143,10 @@ export function validateFlexGoal(goal: FlexGoal): string[] {
   const isOrdered = (better: number, worse: number) =>
     direction === "atLeast" ? better >= worse : better <= worse;
 
+  if (!periodsForStat(goal.stat).includes(goal.period)) {
+    errors.push("Sleep log goals must be weekly or monthly");
+  }
+
   if (!measuresForPeriod(goal.period, goal.stat).includes(goal.measure)) {
     errors.push(`${goal.period} goals can't use the ${goal.measure} measure`);
   }
@@ -146,7 +155,17 @@ export function validateFlexGoal(goal: FlexGoal): string[] {
     errors.push("Only calorie goals can be an upper limit");
   }
 
-  const values = [goal.minimum, goal.target, goal.stretch, goal.dailyTarget];
+  if (goal.sleepWindow && goal.sleepWindow[0] >= goal.sleepWindow[1]) {
+    errors.push("Wake time must follow bed time");
+  }
+
+  const values = [
+    goal.minSleepHours,
+    goal.minimum,
+    goal.target,
+    goal.stretch,
+    goal.dailyTarget,
+  ];
   if (values.some((v) => v !== undefined && (!Number.isFinite(v) || v < 0))) {
     errors.push("Values must be zero or more");
   }

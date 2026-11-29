@@ -8,6 +8,11 @@ import { Dayjs } from "dayjs";
 import { useMemo } from "react";
 
 import { buildDatapointsQuery } from "@/api/datapoints";
+import {
+  getSleepFromDataPoint,
+  type SleepDataPoint,
+} from "@/api/sleep/helpers";
+import { sleepDailyValues } from "./sleep";
 import type { ExerciseDataPoint } from "@/api/exercise/helpers";
 import { buildTimeSeriesQuery, TimeSeriesEntry } from "@/api/times-series";
 
@@ -31,6 +36,19 @@ function buildFlexGoalDataQuery(
   { start, end }: GoalPeriodRange,
 ): UseSuspenseQueryOptions<unknown, Error, DailyStatValue[]> {
   const { resource } = FLEX_GOAL_STATS[goal.stat];
+
+  if (goal.stat === "sleep-logs") {
+    return {
+      ...buildDatapointsQuery(
+        "sleep",
+        start.startOf("day"),
+        end.startOf("day").add(1, "day"),
+        { timeField: "civil" },
+      ),
+      select: ({ dataPoints }: { dataPoints: SleepDataPoint[] }) =>
+        sleepDailyValues(dataPoints.map(getSleepFromDataPoint), goal),
+    } as UseSuspenseQueryOptions<unknown, Error, DailyStatValue[]>;
+  }
 
   if (resource) {
     return {

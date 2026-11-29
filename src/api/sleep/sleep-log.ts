@@ -54,12 +54,9 @@ export function buildCreateSleepLogMutation(queryClient: QueryClient) {
 
       return response.data;
     },
-    onSuccess: (_data, variables) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["datapoints", "sleep", formatAsDate(variables.startTime)],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["datapoints", "sleep", formatAsDate(variables.endTime)],
+        queryKey: ["datapoints", "sleep"],
       });
       queryClient.resetQueries({
         queryKey: ["sleep-log-list"],

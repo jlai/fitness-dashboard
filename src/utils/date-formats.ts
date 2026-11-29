@@ -30,6 +30,10 @@ function createDateFormats(
   };
 
   const TIME = new Intl.DateTimeFormat(locale, TIME_FORMAT_OPTIONS);
+  const wallClock = new Intl.DateTimeFormat(locale, {
+    ...TIME_FORMAT_OPTIONS,
+    timeZone: "UTC",
+  });
 
   const SHORT_WEEKDAY = new Intl.DateTimeFormat(locale, {
     weekday: "short",
@@ -59,6 +63,10 @@ function createDateFormats(
   return {
     TIME,
     SHORT_WEEKDAY,
+
+    formatTimeOfDay(minutes: number) {
+      return wallClock.format(minutes * 60_000);
+    },
 
     formatTime(value: Date | number | string) {
       const date = toDate(value);

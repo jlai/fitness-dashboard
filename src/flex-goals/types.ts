@@ -11,6 +11,7 @@ export const FLEX_GOAL_STAT_IDS = [
   "calories-in",
   "active-zone-minutes",
   "water",
+  "sleep-logs",
   "exercises",
   "exercise-minutes",
 ] as const;
@@ -63,6 +64,10 @@ export type FlexGoalDirection = (typeof FLEX_GOAL_DIRECTIONS)[number];
 export const FLEX_GOAL_UNITS = ["km", "mi", "ml", "fl-oz", "cup"] as const;
 export type FlexGoalUnit = (typeof FLEX_GOAL_UNITS)[number];
 
+// Offsets from 6 PM spanning midnight on day one through midnight after day two.
+export const SLEEP_WINDOW_MIN = -18 * 60;
+export const SLEEP_WINDOW_MAX = 30 * 60;
+
 export interface FlexGoal {
   id: string;
   name?: string;
@@ -89,6 +94,9 @@ export interface FlexGoal {
   minWorkoutMinutes?: number;
   /** What minWorkoutMinutes measures; defaults to the activity's duration */
   minWorkoutBasis?: FlexGoalMinTimeBasis;
+  minSleepHours?: number;
+  /** Inclusive cutoff times in minutes relative to 6 PM on day one. */
+  sleepWindow?: [number, number];
   /** Timed goals: recorded when the goal is first seen completed or failed */
   resolution?: FlexGoalResolution;
 }
