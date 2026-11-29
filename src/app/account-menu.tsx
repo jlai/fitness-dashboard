@@ -35,6 +35,11 @@ import { unwrap } from "jotai/utils";
 // null while settings are loading (so the badge doesn't flash), undefined if never seen
 const whatsNewSeenValueAtom = unwrap(whatsNewSeenAtom, () => null);
 
+/** True for same-site paths like "/news" (but not protocol-relative "//host"). */
+function isLocalLink(href: string) {
+  return href.startsWith("/") && !href.startsWith("//");
+}
+
 function isWhatsNewUnseen(seen: string | null | undefined) {
   if (!WHATS_NEW_UPDATED || seen === null) return false;
   if (!seen) return true;
@@ -97,8 +102,9 @@ export default function AccountMenu() {
           <MenuItem onClick={popupState.close}>
             <Link
               href={WHATS_NEW_LINK}
-              target="_blank"
-              rel="noopener noreferrer"
+              {...(isLocalLink(WHATS_NEW_LINK)
+                ? {}
+                : { target: "_blank", rel: "noopener noreferrer" })}
               className="flex flex-row"
             >
               <ListItemIcon>
