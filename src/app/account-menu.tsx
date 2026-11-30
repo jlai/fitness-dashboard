@@ -26,15 +26,30 @@ import {
 } from "material-ui-popup-state/hooks";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { useOpenIdSignedIn } from "@/api/auth";
+import {
+  authTokenRestorationPendingAtom,
+  sessionRestorationPendingAtom,
+  useOpenIdSignedIn,
+} from "@/api/auth";
 import { useSignOut } from "@/components/login/use-sign-out";
 import { WHATS_NEW_LINK, WHATS_NEW_UPDATED } from "@/config";
 import { whatsNewSeenAtom } from "@/storage/settings";
-import { useAtomValue, useSetAtom } from "jotai";
+import { atom, useAtomValue, useSetAtom } from "jotai";
 import { unwrap } from "jotai/utils";
 
-// null while settings are loading (so the badge doesn't flash), undefined if never seen
-const whatsNewSeenValueAtom = unwrap(whatsNewSeenAtom, () => null);
+// Session restoration determines which settings backend holds the seen date.
+const whatsNewSeenValueAtom = unwrap(
+  atom((get) => {
+    if (
+      get(sessionRestorationPendingAtom) ||
+      get(authTokenRestorationPendingAtom)
+    ) {
+      return null;
+    }
+    return get(whatsNewSeenAtom);
+  }),
+  () => null,
+);
 
 /** True for same-site paths like "/news" (but not protocol-relative "//host"). */
 function isLocalLink(href: string) {
