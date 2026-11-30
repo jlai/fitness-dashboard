@@ -86,6 +86,7 @@ const DEFAULT_SETTINGS: PlantSettings = { goal: "steps", genus: "BushyPlant" };
 const PLANT_GOAL_TEXT: Partial<Record<FlexGoalStat, string>> = {
   steps: "Meet your step goal to grow",
   "calories-out": "Burn calories to grow",
+  "active-calories-burned": "Burn calories to grow",
   distance: "Go the distance to grow",
 };
 

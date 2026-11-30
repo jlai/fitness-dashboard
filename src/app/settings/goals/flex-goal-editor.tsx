@@ -42,6 +42,7 @@ import {
 import {
   canChooseDirection,
   FLEX_GOAL_STATS,
+  isBuiltInOnlyStat,
   MIN_TIME_BASIS_LABELS,
 } from "@/flex-goals/stats";
 import {
@@ -91,7 +92,9 @@ interface GoalFormValues {
 
 const DATE_FORMAT = "YYYY-MM-DD";
 
-const STAT_OPTIONS = FLEX_GOAL_STAT_IDS.map((id) => ({
+const STAT_OPTIONS = FLEX_GOAL_STAT_IDS.filter(
+  (id) => !isBuiltInOnlyStat(id),
+).map((id) => ({
   id,
   label: FLEX_GOAL_STATS[id].label,
 }));

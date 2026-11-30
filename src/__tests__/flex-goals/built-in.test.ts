@@ -32,8 +32,8 @@ describe("builtInFlexGoals", () => {
     });
     expect(goals[2].target).toBeCloseTo(8.047, 2);
     expect(goals[3].target).toBeCloseTo(1892.7, 0);
-    // Weekly built-ins are totals, which the editor doesn't offer for steps
-    // and similar stats, but they are valid to evaluate
+    // Weekly built-ins are totals, which the editor doesn't offer for water
+    // and calories, but they are valid to evaluate
     for (const goal of goals.filter((g) => g.period === "daily")) {
       expect(validateFlexGoal(goal)).toEqual([]);
     }

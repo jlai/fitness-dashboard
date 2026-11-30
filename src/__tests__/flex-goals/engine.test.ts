@@ -183,19 +183,27 @@ describe("validateFlexGoal", () => {
     ).toEqual(["A daily target is required", "Can't be more than 7 days"]);
   });
 
-  it("limits measures for steps, distance, floors and workouts", () => {
+  it("limits measures for calories, water and workouts", () => {
     const weekly = { ...base, period: "weekly" as const };
-    // Steps: per-day measures only over longer periods
-    expect(validateFlexGoal(weekly)).toHaveLength(1);
+    // Steps, distance and floors allow every measure
+    expect(validateFlexGoal(weekly)).toEqual([]);
     expect(validateFlexGoal({ ...weekly, measure: "average" })).toEqual([]);
+    // Calories and water: per-day measures only over longer periods
+    for (const stat of [
+      "water",
+      "active-calories-burned",
+      "calories-in",
+    ] as const) {
+      const perDay = { ...weekly, stat };
+      expect(validateFlexGoal(perDay)).toHaveLength(1);
+      expect(validateFlexGoal({ ...perDay, measure: "average" })).toEqual([]);
+    }
     // Workouts: totals only
     const workouts = { ...weekly, stat: "exercises" as const };
     expect(validateFlexGoal(workouts)).toEqual([]);
     expect(validateFlexGoal({ ...workouts, measure: "average" })).toHaveLength(
       1,
     );
-    // Others allow everything
-    expect(validateFlexGoal({ ...weekly, stat: "water" })).toEqual([]);
   });
 
   it("only lets calorie goals be an upper limit", () => {

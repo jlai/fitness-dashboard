@@ -86,6 +86,14 @@ export const FLEX_GOAL_STATS: Record<FlexGoalStat, FlexGoalStatConfig> = {
     defaultDirection: "atLeast",
     toNumber: numeric,
   },
+  "active-calories-burned": {
+    label: "Active calories burned",
+    resource: "active-calories",
+    requiredScopes: [ACTIVITY_AND_FITNESS_READONLY],
+    unitKind: "kcal",
+    defaultDirection: "atLeast",
+    toNumber: numeric,
+  },
   "calories-in": {
     label: "Calories consumed",
     resource: "calories-in",
@@ -142,7 +150,20 @@ export const FLEX_GOAL_STATS: Record<FlexGoalStat, FlexGoalStatConfig> = {
  * Stats where a weekly, monthly or timed total isn't offered: it's a daily
  * average or the days hitting a daily target instead.
  */
-const PER_DAY_ONLY_STATS: FlexGoalStat[] = ["steps", "distance", "floors"];
+const PER_DAY_ONLY_STATS: FlexGoalStat[] = [
+  "calories-out",
+  "active-calories-burned",
+  "calories-in",
+  "water",
+];
+
+/**
+ * Stats that only exist for built-in goals mirroring the basic goals, and
+ * aren't offered when creating a Flex Goal.
+ */
+export function isBuiltInOnlyStat(stat: FlexGoalStat) {
+  return stat === "calories-out";
+}
 
 export function isPerDayOnlyStat(stat: FlexGoalStat) {
   return PER_DAY_ONLY_STATS.includes(stat);
@@ -155,7 +176,11 @@ export function isTotalOnlyStat(stat: FlexGoalStat) {
 
 /** Only calorie goals can be "at most"; everything else is "at least". */
 export function canChooseDirection(stat: FlexGoalStat) {
-  return stat === "calories-in" || stat === "calories-out";
+  return (
+    stat === "calories-in" ||
+    stat === "calories-out" ||
+    stat === "active-calories-burned"
+  );
 }
 
 export function isWorkoutStat(stat: FlexGoalStat) {

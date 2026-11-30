@@ -8,6 +8,7 @@ export const FLEX_GOAL_STAT_IDS = [
   "distance",
   "floors",
   "calories-out",
+  "active-calories-burned",
   "calories-in",
   "active-zone-minutes",
   "water",

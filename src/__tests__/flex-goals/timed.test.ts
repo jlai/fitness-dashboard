@@ -193,7 +193,7 @@ describe("timed goals", () => {
     "steps",
     "distance",
     "floors",
-    "calories-out",
+    "active-calories-burned",
     "calories-in",
     "active-zone-minutes",
     "water",

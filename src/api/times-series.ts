@@ -39,6 +39,7 @@ const PERSONAL_RANGE_ROLLUP_TYPES = new Set<DailyRollupDataType>([
 
 export type TimeSeriesResource =
   | "calories"
+  | "active-calories"
   | "distance"
   | "steps"
   | "floors"
@@ -103,6 +104,15 @@ export const TIME_SERIES_CONFIGS: Record<
     maxDays: 1095,
     mapValue: (dataPoint: DailyRollupDataPointFor<"total-calories">) =>
       String(getDailyRollupValue("total-calories", dataPoint).kcalSum ?? 0),
+  },
+  ["active-calories"]: {
+    dataType: "active-energy-burned",
+    requiredScopes: [ACTIVITY_AND_FITNESS_READONLY],
+    maxDays: 1095,
+    mapValue: (dataPoint: DailyRollupDataPointFor<"active-energy-burned">) =>
+      String(
+        getDailyRollupValue("active-energy-burned", dataPoint).kcalSum ?? 0,
+      ),
   },
   distance: {
     dataType: "distance",
