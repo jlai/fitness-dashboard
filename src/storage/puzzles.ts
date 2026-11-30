@@ -3,7 +3,7 @@
 import { atom } from "jotai";
 
 import {
-  isTilePuzzleId,
+  puzzleId,
   mergePuzzles,
   readLocalCompletedPuzzleDates,
   readLocalPuzzles,
@@ -59,14 +59,11 @@ export const syncPuzzlesAtom = atom(null, async (get, set) => {
   }
 });
 
-/** Remove a tile's saved puzzles from settings (all of them, or one date). */
+/** Remove a tile's saved puzzles from settings for one date. */
 export const removeSavedPuzzlesAtom = atom(
   null,
-  async (get, set, tileId: string, date?: string) => {
-    const matches = (id: string) =>
-      date === undefined
-        ? isTilePuzzleId(tileId, id)
-        : id === `${tileId}:${date}`;
+  async (get, set, tileId: string, date: string) => {
+    const matches = (id: string) => id === puzzleId(tileId, date);
     const data = await get(puzzlesBlobAtom);
     if (data.puzzles.some((puzzle) => matches(puzzle.id))) {
       await set(puzzlesBlobAtom, {

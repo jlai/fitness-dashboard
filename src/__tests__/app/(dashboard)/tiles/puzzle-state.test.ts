@@ -2,7 +2,7 @@ import dayjs from "dayjs";
 
 import {
   clearPuzzleRecord,
-  hasTouchedPuzzles,
+  findPuzzleForDay,
   mergePuzzles,
   parsePuzzleLayout,
   parsePuzzleRecord,
@@ -31,6 +31,76 @@ function storeWith(...records: object[]) {
 function savedFor(src: string) {
   return JSON.stringify({ signature: "x", src, base: [2, 2, 100] });
 }
+
+describe("puzzle history", () => {
+  const weekStart = "2026-11-22";
+  const raw = storeWith({ ...key, weekly: true, unlockedFraction: 0.25 });
+  it("keeps the weekly snapshot when the tile switches to daily", () => {
+    for (const date of [key.date, "2026-11-27"]) {
+      expect(
+        findPuzzleForDay(raw, "tile-1", date, weekStart, false, true),
+      ).toMatchObject({ date: key.date, weekly: true, unlockedFraction: 0.25 });
+    }
+  });
+  it("continues a weekly board until reset and never carries it into another week", () => {
+    expect(
+      findPuzzleForDay(raw, "tile-1", "2026-11-27", weekStart, true, false)
+        ?.date,
+    ).toBe(key.date);
+    expect(
+      findPuzzleForDay(
+        raw,
+        "tile-1",
+        "2026-11-27",
+        weekStart,
+        true,
+        false,
+        "2026-11-27",
+      ),
+    ).toBeUndefined();
+    expect(
+      findPuzzleForDay(raw, "tile-1", "2026-11-30", "2026-11-29", true, false),
+    ).toBeUndefined();
+  });
+  it("keeps today's weekly win and starts fresh on the deferred settings date", () => {
+    const win = storeWith({ ...key, weekly: true, solved: true });
+    const tomorrow = "2026-11-27";
+    expect(
+      findPuzzleForDay(
+        win,
+        "tile-1",
+        key.date,
+        weekStart,
+        false,
+        false,
+        tomorrow,
+      ),
+    ).toMatchObject({ solved: true, weekly: true, numPieces: key.numPieces });
+    for (const past of [false, true]) {
+      expect(
+        findPuzzleForDay(
+          win,
+          "tile-1",
+          tomorrow,
+          weekStart,
+          true,
+          past,
+          tomorrow,
+        ),
+      ).toBeUndefined();
+    }
+  });
+  it("keeps a daily board on its original day after switching to weekly", () => {
+    const daily = storeWith({ ...key, weekly: false, unlockedFraction: 0 });
+    expect(
+      findPuzzleForDay(daily, "tile-1", key.date, weekStart, true, true)
+        ?.unlockedFraction,
+    ).toBe(0);
+    expect(
+      findPuzzleForDay(daily, "tile-1", "2026-11-27", weekStart, true, false),
+    ).toBeUndefined();
+  });
+});
 
 describe("parsePuzzleRecord", () => {
   it("returns a record matching today's puzzle", () => {
@@ -131,8 +201,8 @@ describe("puzzle record storage", () => {
       PUZZLE_STORAGE_KEY,
       JSON.stringify({
         puzzles: [
-          { id: puzzleId("tile-1", daysAgo(13)), date: daysAgo(13) },
-          { id: puzzleId("tile-1", daysAgo(14)), date: daysAgo(14) },
+          { id: puzzleId("tile-1", daysAgo(16)), date: daysAgo(16) },
+          { id: puzzleId("tile-1", daysAgo(17)), date: daysAgo(17) },
         ],
       }),
     );
@@ -141,18 +211,18 @@ describe("puzzle record storage", () => {
     const ids = JSON.parse(
       localStorage.getItem(PUZZLE_STORAGE_KEY)!,
     ).puzzles.map((p: { id: string }) => p.id);
-    expect(ids).toContain(puzzleId("tile-1", daysAgo(13)));
-    expect(ids).not.toContain(puzzleId("tile-1", daysAgo(14)));
+    expect(ids).toContain(puzzleId("tile-1", daysAgo(16)));
+    expect(ids).not.toContain(puzzleId("tile-1", daysAgo(17)));
   });
 });
 
 describe("isPuzzleDateAvailable", () => {
   const now = dayjs("2026-11-27T15:00:00");
 
-  it("allows today and the previous 7 days", () => {
+  it("allows today and the previous 10 days", () => {
     expect(isPuzzleDateAvailable("2026-11-27", now)).toBe(true);
-    expect(isPuzzleDateAvailable("2026-11-20", now)).toBe(true);
-    expect(isPuzzleDateAvailable("2026-11-19", now)).toBe(false);
+    expect(isPuzzleDateAvailable("2026-11-17", now)).toBe(true);
+    expect(isPuzzleDateAvailable("2026-11-16", now)).toBe(false);
   });
 
   it("rejects malformed dates", () => {
@@ -242,7 +312,7 @@ describe("saves with no scale", () => {
 });
 
 describe("updateTime", () => {
-  it("is read from the record and decides whether a tile was touched", () => {
+  it("is read from the record", () => {
     const touched = storeWith({
       ...key,
       updateTime: "2026-11-26T10:00:00.000Z",
@@ -250,10 +320,6 @@ describe("updateTime", () => {
     expect(parsePuzzleRecord(touched, "tile-1", key)?.updateTime).toBe(
       "2026-11-26T10:00:00.000Z",
     );
-    expect(hasTouchedPuzzles(touched, "tile-1")).toBe(true);
-    expect(hasTouchedPuzzles(touched, "tile-2")).toBe(false);
-    expect(hasTouchedPuzzles(storeWith(key), "tile-1")).toBe(false);
-    expect(hasTouchedPuzzles(null, "tile-1")).toBe(false);
   });
 });
 
@@ -290,6 +356,27 @@ describe("mergePuzzles", () => {
     expect(mergePuzzles([touched], [touched])).toEqual({
       local: undefined,
       remote: undefined,
+    });
+  });
+
+  it("syncs newly unlocked pieces even when the last move has not changed", () => {
+    const before = { ...puzzle(), unlockedFraction: 0 };
+    const after = { ...before, unlockedFraction: 0.5 };
+    expect(mergePuzzles([after], [before]).remote).toEqual([after]);
+  });
+
+  it("retains a completed puzzle's settings and image after its layout expires", () => {
+    const old = {
+      ...puzzle(),
+      date: "2020-01-01",
+      id: "tile-1:2020-01-01",
+      weekly: true,
+      solved: true,
+    };
+    const archive = { ...old, saved: undefined };
+    expect(mergePuzzles([old], [])).toEqual({
+      local: [archive],
+      remote: [archive],
     });
   });
 

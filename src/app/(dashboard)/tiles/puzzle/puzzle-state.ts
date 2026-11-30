@@ -10,6 +10,7 @@ import {
 export interface PuzzleRecord {
   /** YYYY-MM-DD; each day has its own puzzle. */
   date: string;
+  weekly?: boolean;
   imageUrl: string;
   numPieces: number;
   /** Pieces start rotated and can be turned; absent in older records (false). */
@@ -31,7 +32,7 @@ export interface PuzzleRecord {
 
 export type PuzzleKey = Pick<
   PuzzleRecord,
-  "date" | "imageUrl" | "numPieces"
+  "date" | "imageUrl" | "numPieces" | "weekly"
 > & {
   allowRotation: boolean;
 };
@@ -84,6 +85,41 @@ function parseStore(raw: string | null | undefined): LocalPuzzle[] {
       : [];
   } catch {
     return [];
+  }
+}
+
+/** A weekly board continues from the most recent saved day of its week. */
+export function findPuzzleForDay(
+  raw: string | null,
+  tileId: string,
+  date: string,
+  weekStart: string,
+  weekly: boolean,
+  past: boolean,
+  resetDate?: string,
+) {
+  const candidates = parseStore(raw)
+    .filter(
+      (entry) =>
+        entry.id === puzzleId(tileId, entry.date!) &&
+        entry.date! >= weekStart &&
+        entry.date! <= date,
+    )
+    .sort((a, b) => b.date!.localeCompare(a.date!));
+  for (const entry of candidates) {
+    const parsed = puzzleSchema.safeParse(entry);
+    if (!parsed.success) continue;
+    const record = parsed.data;
+    const wasWeekly = record.weekly ?? (weekly && record.date === weekStart);
+    if (record.date === date) return record;
+    if (
+      !wasWeekly ||
+      (!past && !weekly) ||
+      (resetDate && record.date < resetDate && resetDate <= date)
+    ) {
+      return undefined;
+    }
+    return record;
   }
 }
 
@@ -195,18 +231,6 @@ export function readRawPuzzleRecords(): string | null {
   }
 }
 
-/** Whether the player has moved any piece of a tile's puzzles. */
-export function hasTouchedPuzzles(
-  raw: string | null | undefined,
-  tileId: string,
-) {
-  return parseStore(raw).some(
-    (entry) =>
-      entry.id.startsWith(`${tileId}:`) &&
-      validUpdateTime(entry.updateTime) !== undefined,
-  );
-}
-
 function notifyChange() {
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
@@ -214,18 +238,13 @@ function notifyChange() {
 /** Replace (or, with no record, remove) a puzzle, dropping expired ones. */
 function writePuzzle(id: string, record?: PuzzleRecord) {
   try {
-    const completedPuzzleDates = readLocalCompletedPuzzleDates();
+    const completedPuzzleDates = [...readLocalCompletedPuzzleDates()];
     if (record?.solved && !completedPuzzleDates.includes(record.date)) {
       completedPuzzleDates.push(record.date);
     }
-    const puzzles = parseStore(readRawPuzzleRecords()).filter(
-      (entry) =>
-        entry.id !== id &&
-        isPuzzleDateAvailable(
-          entry.date!,
-          dayjs().subtract(WEEKLY_PUZZLE_EXTRA_DAYS, "day"),
-        ),
-    );
+    const puzzles = parseStore(readRawPuzzleRecords())
+      .filter((entry) => entry.id !== id)
+      .flatMap((entry) => retainPuzzle(entry));
     if (record) {
       puzzles.push({ ...record, id });
     }
@@ -245,24 +264,6 @@ export function savePuzzleRecord(tileId: string, record: PuzzleRecord) {
 
 export function clearPuzzleRecord(tileId: string, date: string) {
   writePuzzle(puzzleId(tileId, date));
-}
-
-/** Whether a stored puzzle belongs to the tile. */
-export function isTilePuzzleId(tileId: string, id: string) {
-  return id.startsWith(`${tileId}:`);
-}
-
-/** Discard all of a tile's puzzles, e.g. when its settings change. */
-export function clearTilePuzzles(tileId: string) {
-  try {
-    const puzzles = parseStore(readRawPuzzleRecords()).filter(
-      (entry) => !isTilePuzzleId(tileId, entry.id),
-    );
-    localStorage.setItem(PUZZLE_STORAGE_KEY, JSON.stringify({ puzzles }));
-  } catch {
-    // Storage unavailable
-  }
-  notifyChange();
 }
 
 /** The puzzles in localStorage that are valid to keep in settings. */
@@ -302,18 +303,31 @@ export function writeLocalPuzzles(
   notifyChange();
 }
 
-function isKept(puzzle: StoredPuzzle) {
-  return isPuzzleDateAvailable(
-    puzzle.date,
-    dayjs().subtract(WEEKLY_PUZZLE_EXTRA_DAYS, "day"),
-  );
+/** Keep the image and settings of solved puzzles after the layout expires. */
+function retainPuzzle<T extends LocalPuzzle>(puzzle: T): T[] {
+  if (
+    isPuzzleDateAvailable(
+      puzzle.date!,
+      dayjs().subtract(WEEKLY_PUZZLE_EXTRA_DAYS, "day"),
+    )
+  ) {
+    return [puzzle];
+  }
+  if (!puzzle.solved) return [];
+  return [
+    puzzle.saved === undefined ? puzzle : { ...puzzle, saved: undefined },
+  ];
 }
 
 /** Newer last move first; a puzzle that was never touched is the oldest. */
 function compareUpdateTime(a: StoredPuzzle, b: StoredPuzzle) {
   const aTime = a.updateTime ? Date.parse(a.updateTime) : 0;
   const bTime = b.updateTime ? Date.parse(b.updateTime) : 0;
-  return aTime - bTime;
+  return (
+    aTime - bTime ||
+    (a.unlockedFraction ?? -1) - (b.unlockedFraction ?? -1) ||
+    Number(a.weekly !== undefined) - Number(b.weekly !== undefined)
+  );
 }
 
 /**
@@ -325,19 +339,24 @@ export function mergePuzzles(
   local: StoredPuzzle[],
   remote: StoredPuzzle[],
 ): { local?: StoredPuzzle[]; remote?: StoredPuzzle[] } {
-  const localById = new Map(local.map((puzzle) => [puzzle.id, puzzle]));
-  const remoteById = new Map(remote.map((puzzle) => [puzzle.id, puzzle]));
+  const retainedLocal = local.flatMap((entry) => retainPuzzle(entry));
+  const retainedRemote = remote.flatMap((entry) => retainPuzzle(entry));
+  const localById = new Map(retainedLocal.map((puzzle) => [puzzle.id, puzzle]));
+  const remoteById = new Map(
+    retainedRemote.map((puzzle) => [puzzle.id, puzzle]),
+  );
   const localOut: StoredPuzzle[] = [];
   const remoteOut: StoredPuzzle[] = [];
-  let localChanged = local.some((puzzle) => !isKept(puzzle));
-  let remoteChanged = remote.some((puzzle) => !isKept(puzzle));
+  let localChanged =
+    local.length !== retainedLocal.length ||
+    local.some((p, i) => p !== retainedLocal[i]);
+  let remoteChanged =
+    remote.length !== retainedRemote.length ||
+    remote.some((p, i) => p !== retainedRemote[i]);
 
   for (const id of new Set([...localById.keys(), ...remoteById.keys()])) {
     const l = localById.get(id);
     const r = remoteById.get(id);
-    if (!isKept((l ?? r)!)) {
-      continue;
-    }
 
     const order = l && r ? compareUpdateTime(l, r) : l ? 1 : -1;
     if (order > 0) {

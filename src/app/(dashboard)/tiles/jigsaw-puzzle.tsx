@@ -51,14 +51,17 @@ import {
 import { PuzzleBoard, type PuzzlePieceCounts } from "./puzzle/puzzle-board";
 import { createPieceOutlines } from "./puzzle/puzzle-shapes";
 import {
-  clearTilePuzzles,
-  hasTouchedPuzzles,
+  clearPuzzleRecord,
+  findPuzzleForDay,
+  savePuzzleRecord,
   isPuzzleDateAvailable,
   MAX_PUZZLE_AGE_DAYS,
   parsePuzzleLayout,
   parsePuzzleRecord,
   pieceKey,
   readLocalCompletedPuzzleDates,
+  readLocalPuzzles,
+  writeLocalPuzzles,
   readRawPuzzleRecords,
   subscribePuzzleRecords,
   unlockedPieceKeys,
@@ -70,6 +73,7 @@ import { useTileData, useTileSettings } from "./tile";
 
 interface JigsawPuzzleTileSettings {
   puzzlePieces?: number;
+  puzzleResetDate?: string;
   /** Flex Goal id (or "none"); pieces unlock with progress toward it */
   puzzleGoal?: string;
   /** Pieces start rotated; click a piece to turn it */
@@ -119,21 +123,88 @@ function usePuzzleGoalId(settings: JigsawPuzzleTileSettings) {
   return goal && isPuzzleGoal(goal) ? goalId : undefined;
 }
 
-/**
- * The puzzle's date (YYYY-MM-DD): the start of the unlock goal's period
- * containing the viewed day, so a weekly goal has one puzzle for the week.
- */
-function usePuzzleDate() {
+function usePuzzleDay(settings: JigsawPuzzleTileSettings) {
+  const { id } = useTileData();
   const selectedDay = useSelectedDay();
-  const [settings] =
-    useTileSettings<JigsawPuzzleTileSettings>(DEFAULT_SETTINGS);
-  const goal = useFlexGoal(usePuzzleGoalId(settings));
-  const weekly = goal?.period === "weekly";
-  return useMemo(
-    () => formatAsDate(weekly ? selectedDay.startOf("week") : selectedDay),
-    [selectedDay, weekly],
+  const date = formatAsDate(selectedDay);
+  const weekStart = formatAsDate(selectedDay.startOf("week"));
+  const past = selectedDay.isBefore(dayjs(), "day");
+  const goalId = usePuzzleGoalId(settings);
+  const weekly = useFlexGoal(goalId)?.period === "weekly";
+  const raw = useSyncExternalStore(
+    subscribePuzzleRecords,
+    readRawPuzzleRecords,
+    () => null,
   );
+  const stored = useMemo(
+    () =>
+      findPuzzleForDay(
+        raw,
+        id,
+        date,
+        weekStart,
+        weekly,
+        past,
+        settings.puzzleResetDate,
+      ),
+    [raw, id, date, weekStart, weekly, past, settings.puzzleResetDate],
+  );
+  const locked = stored !== undefined && (past || stored.solved === true);
+  const boardWeekly = locked
+    ? (stored?.weekly ?? (weekly && stored?.date === weekStart))
+    : weekly;
+  const numPieces = locked ? stored.numPieces : (settings.puzzlePieces ?? 20);
+  const allowRotation = locked
+    ? (stored.allowRotation ?? false)
+    : (settings.puzzleRotation ?? false);
+  let imageDate =
+    boardWeekly && (stored || isPuzzleDateAvailable(date)) ? weekStart : date;
+  // Older weekly boards used the viewed day's image. Recover its configured
+  // image and credit URLs without making requests to URLs from storage.
+  if (
+    stored &&
+    (locked || boardWeekly) &&
+    dateUrl(PUZZLE_IMAGE_URL, imageDate) !== stored.imageUrl
+  ) {
+    for (let offset = 0; offset < 7; offset++) {
+      const candidate = formatAsDate(
+        selectedDay.startOf("week").add(offset, "day"),
+      );
+      if (dateUrl(PUZZLE_IMAGE_URL, candidate) === stored.imageUrl) {
+        imageDate = candidate;
+        break;
+      }
+    }
+  }
+  const imageUrl = dateUrl(PUZZLE_IMAGE_URL, imageDate);
+  const puzzleKey = useMemo(
+    () =>
+      imageUrl
+        ? { date, imageUrl, numPieces, allowRotation, weekly: boardWeekly }
+        : undefined,
+    [date, imageUrl, numPieces, allowRotation, boardWeekly],
+  );
+  const record = useMemo(
+    () =>
+      stored && puzzleKey
+        ? parsePuzzleRecord(raw, id, { ...puzzleKey, date: stored.date })
+        : undefined,
+    [raw, stored, id, puzzleKey],
+  );
+  return {
+    date,
+    puzzleKey,
+    record,
+    historical: past && stored !== undefined,
+    storedWeekly: stored?.weekly,
+    imageDate,
+    goalId,
+    locked,
+    seed: boardWeekly ? weekStart : date,
+  };
 }
+
+type PuzzleDay = ReturnType<typeof usePuzzleDay>;
 
 /** Whether the viewed day is recent enough to play (even if the puzzle started earlier). */
 function usePuzzleAvailability() {
@@ -208,8 +279,7 @@ async function loadPuzzleImage(date: string): Promise<PuzzleImageData> {
 class PuzzleNotAvailableError extends Error {}
 
 /** The puzzle image and attribution for the viewed date. */
-function useTileImage() {
-  const date = formatAsDate(useSelectedDay());
+function useTileImage(date: string) {
   const query = useQuery({
     queryKey: [
       "puzzleImage",
@@ -226,48 +296,6 @@ function useTileImage() {
     isLoading: query.isLoading,
     isNotAvailable: query.error instanceof PuzzleNotAvailableError,
   };
-}
-
-function usePuzzleKey(
-  settings: JigsawPuzzleTileSettings,
-  image: PuzzleImageData | undefined,
-): PuzzleKey | undefined {
-  const date = usePuzzleDate();
-  const { available, oldCompleted } = usePuzzleAvailability();
-  const numPieces = settings.puzzlePieces ?? 20;
-  const allowRotation = settings.puzzleRotation ?? false;
-  return useMemo(
-    () =>
-      image && available && !oldCompleted
-        ? { date, imageUrl: image.url, numPieces, allowRotation }
-        : undefined,
-    [date, available, image, numPieces, allowRotation],
-  );
-}
-
-/** The viewed day's saved puzzle for this tile, kept in sync with localStorage. */
-function usePuzzleRecord(puzzleKey: PuzzleKey | undefined) {
-  const { id } = useTileData();
-  const raw = useSyncExternalStore(
-    subscribePuzzleRecords,
-    readRawPuzzleRecords,
-    () => null,
-  );
-  return useMemo(
-    () => (puzzleKey ? parsePuzzleRecord(raw, id, puzzleKey) : undefined),
-    [raw, id, puzzleKey],
-  );
-}
-
-/** Whether the player has moved a piece of any of this tile's puzzles. */
-function useHasTouchedPuzzles() {
-  const { id } = useTileData();
-  const raw = useSyncExternalStore(
-    subscribePuzzleRecords,
-    readRawPuzzleRecords,
-    () => null,
-  );
-  return hasTouchedPuzzles(raw, id);
 }
 
 /** Sync puzzles between localStorage and settings, returning a function to do so. */
@@ -309,15 +337,18 @@ function useSyncPuzzlesOnLoad() {
 function WithUnlockedFraction({
   goalId,
   minFraction = 0,
+  locked = false,
   children,
 }: {
   goalId: string | undefined;
   /** Pieces already unlocked for this puzzle stay unlocked */
   minFraction?: number;
+  locked?: boolean;
   children: (fraction: number, goal: FlexGoal | undefined) => React.ReactNode;
 }) {
   const day = useSelectedDay();
 
+  if (locked) return children(minFraction, undefined);
   return (
     <WithFlexGoalProgress goalId={goalId} day={day}>
       {(progress, goal) =>
@@ -389,7 +420,13 @@ const noop = () => {};
  * board: the library sizes the pieces to the container and keeps that size in
  * its save. It saves the starting layout, which ends the need for this.
  */
-function PuzzleAutoStart({ puzzleKey }: { puzzleKey: PuzzleKey }) {
+function PuzzleAutoStart({
+  puzzleKey,
+  fraction,
+}: {
+  puzzleKey: PuzzleKey;
+  fraction: number;
+}) {
   const { id } = useTileData();
   return (
     <div
@@ -400,8 +437,7 @@ function PuzzleAutoStart({ puzzleKey }: { puzzleKey: PuzzleKey }) {
       <PuzzleBoard
         tileId={id}
         puzzleKey={puzzleKey}
-        unlockedFraction={1}
-        keepUnlocked={false}
+        unlockedFraction={fraction}
         onSolved={noop}
         onPieceCounts={noop}
       />
@@ -617,87 +653,73 @@ function PuzzleLayoutCanvas({
   );
 }
 
-function PuzzleTileOverlay({
-  solved,
-  goalId,
-  minFraction,
-  layout,
-  seed,
-}: {
-  solved: boolean;
-  goalId: string | undefined;
-  minFraction: number;
-  layout: PuzzleLayout | null;
-  seed: string;
-}) {
-  return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
-      {solved ? (
-        <Chip color="success" label="Puzzle solved!" />
-      ) : goalId && layout ? (
-        <WithUnlockedFraction goalId={goalId} minFraction={minFraction}>
-          {(fraction) => (
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              className="rounded bg-background/70 px-2 py-1"
-            >
-              {unlockedPieceKeys(layout.nx, layout.ny, fraction, seed).size} of{" "}
-              {layout.nx * layout.ny} pieces unlocked
-            </Typography>
-          )}
-        </WithUnlockedFraction>
-      ) : null}
-    </div>
-  );
-}
-
 function PuzzleTileBody({
-  settings,
+  day,
   image,
+  fraction,
 }: {
-  settings: JigsawPuzzleTileSettings;
+  day: PuzzleDay;
   image: PuzzleImageData;
+  fraction: number;
 }) {
-  const puzzleKey = usePuzzleKey(settings, image);
-  const record = usePuzzleRecord(puzzleKey);
-  const layout = useMemo(() => parsePuzzleLayout(record?.saved), [record]);
-  const goalId = usePuzzleGoalId(settings);
-  const minFraction = record?.unlockedFraction ?? 0;
+  const { id } = useTileData();
+  const { puzzleKey, record, seed } = day;
+  const layout = useMemo(
+    () => parsePuzzleLayout(record?.saved),
+    [record?.saved],
+  );
   const dialogOpen = useAtomValue(puzzleDialogOpenAtom);
-  const needsStart = !record?.saved && !record?.solved;
 
-  let content: React.ReactNode = <PuzzleNotStarted />;
-  if (record?.solved) {
-    content = <PuzzleImage image={image} />;
-  } else if (layout) {
-    content = (
-      <WithUnlockedFraction goalId={goalId} minFraction={minFraction}>
-        {(fraction) => (
-          <PuzzleLayoutCanvas
-            image={image}
-            layout={layout}
-            unlockedFraction={fraction}
-            seed={puzzleKey?.date ?? ""}
-          />
-        )}
-      </WithUnlockedFraction>
-    );
-  }
+  // Carry a weekly layout forward and remember progress seen on the dashboard,
+  // including days when the player never opened the dialog.
+  useEffect(() => {
+    if (!puzzleKey || !record || dialogOpen) return;
+    if (
+      record.date === puzzleKey.date &&
+      record.unlockedFraction === fraction &&
+      day.storedWeekly === puzzleKey.weekly
+    )
+      return;
+    const latest =
+      parsePuzzleRecord(readRawPuzzleRecords(), id, puzzleKey) ?? record;
+    savePuzzleRecord(id, {
+      ...latest,
+      ...puzzleKey,
+      unlockedFraction: Math.max(latest.unlockedFraction ?? 0, fraction),
+    });
+  }, [id, puzzleKey, record, fraction, dialogOpen, day.storedWeekly]);
 
   return (
     <div className="relative size-full">
-      {content}
-      {puzzleKey && needsStart && !dialogOpen && (
-        <PuzzleAutoStart puzzleKey={puzzleKey} />
+      {record?.solved ? (
+        <PuzzleImage image={image} />
+      ) : layout ? (
+        <PuzzleLayoutCanvas
+          image={image}
+          layout={layout}
+          unlockedFraction={fraction}
+          seed={seed}
+        />
+      ) : (
+        <PuzzleNotStarted />
       )}
-      <PuzzleTileOverlay
-        solved={Boolean(record?.solved)}
-        goalId={goalId}
-        minFraction={minFraction}
-        layout={layout ?? null}
-        seed={puzzleKey?.date ?? ""}
-      />
+      {puzzleKey && !record?.saved && !record?.solved && !dialogOpen && (
+        <PuzzleAutoStart puzzleKey={puzzleKey} fraction={fraction} />
+      )}
+      <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
+        {record?.solved ? (
+          <Chip color="success" label="Puzzle solved!" />
+        ) : layout && (fraction < 1 || (!day.locked && day.goalId)) ? (
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            className="rounded bg-background/70 px-2 py-1"
+          >
+            {unlockedPieceKeys(layout.nx, layout.ny, fraction, seed).size} of{" "}
+            {layout.nx * layout.ny} pieces unlocked
+          </Typography>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -705,7 +727,8 @@ function PuzzleTileBody({
 export default function JigsawPuzzleTileContent() {
   const [settings] =
     useTileSettings<JigsawPuzzleTileSettings>(DEFAULT_SETTINGS);
-  const { image, isLoading, isNotAvailable } = useTileImage();
+  const day = usePuzzleDay(settings);
+  const { image, isLoading, isNotAvailable } = useTileImage(day.imageDate);
   const { available, oldCompleted } = usePuzzleAvailability();
   const synced = useSyncPuzzlesOnLoad();
   const theme = useTheme();
@@ -724,7 +747,15 @@ export default function JigsawPuzzleTileContent() {
     content = oldCompleted ? (
       <PuzzleImage image={image} />
     ) : (
-      <PuzzleTileBody settings={settings} image={image} />
+      <WithUnlockedFraction
+        goalId={day.goalId}
+        locked={day.locked}
+        minFraction={day.record?.unlockedFraction ?? (day.locked ? 1 : 0)}
+      >
+        {(fraction) => (
+          <PuzzleTileBody day={day} image={image} fraction={fraction} />
+        )}
+      </WithUnlockedFraction>
     );
   }
 
@@ -754,7 +785,7 @@ function PuzzleStatus({
   const goal = useFlexGoal(goalId);
   const units = useUnits();
 
-  if (!counts || !goal) {
+  if (!counts || (!goal && counts.unlocked === counts.total)) {
     return null;
   }
 
@@ -762,7 +793,7 @@ function PuzzleStatus({
     <Typography variant="body2" color="text.secondary">
       {counts.unlocked} of {counts.total} pieces unlocked
       {counts.unlocked < counts.total &&
-        (isToday
+        (isToday && goal
           ? ` · make progress on "${flexGoalLabel(goal, units)}" to unlock more`
           : " · try again tomorrow")}
     </Typography>
@@ -774,29 +805,23 @@ type DialogTab = "puzzle" | "settings";
 function PuzzleTab({
   image,
   puzzleKey,
-  settings,
+  day,
   props,
 }: {
   image: PuzzleImageData;
   puzzleKey: PuzzleKey;
-  settings: JigsawPuzzleTileSettings;
+  day: PuzzleDay;
   props: RenderDialogContentProps;
 }) {
   const { id } = useTileData();
-  const record = usePuzzleRecord(puzzleKey);
+  const { record, locked } = day;
   const [counts, setCounts] = useState<PuzzlePieceCounts>();
   // Keep the board mounted after winning so the library's finish animation shows
   const [solvedThisSession, setSolvedThisSession] = useState(false);
-  const goalId = usePuzzleGoalId(settings);
+  const goalId = locked ? undefined : day.goalId;
   const selectedDay = useSelectedDay();
   const isToday = selectedDay.isSame(dayjs(), "day");
-  const goal = useFlexGoal(goalId);
-
-  // Failed: the goal's period is over and not every piece was unlocked
-  const periodEnd = dayjs(puzzleKey.date).add(
-    goal?.period === "weekly" ? 6 : 0,
-    "day",
-  );
+  const periodEnd = puzzleKey.weekly ? selectedDay.endOf("week") : selectedDay;
   const failed =
     !record?.solved &&
     periodEnd.isBefore(dayjs(), "day") &&
@@ -817,13 +842,17 @@ function PuzzleTab({
           {showSolvedImage ? (
             <PuzzleImage image={image} fit="contain" />
           ) : (
-            <WithUnlockedFraction goalId={goalId}>
+            <WithUnlockedFraction
+              goalId={goalId}
+              locked={locked}
+              minFraction={record?.unlockedFraction ?? (locked ? 1 : 0)}
+            >
               {(fraction) => (
                 <PuzzleBoard
                   tileId={id}
                   puzzleKey={puzzleKey}
                   unlockedFraction={fraction}
-                  keepUnlocked={goalId !== undefined}
+                  initialRecord={record}
                   onSolved={() => setSolvedThisSession(true)}
                   onPieceCounts={setCounts}
                 />
@@ -873,12 +902,18 @@ function WatchSettings({
   return null;
 }
 
-function SettingsTab({ props }: { props: RenderDialogContentProps }) {
+function SettingsTab({
+  props,
+  day,
+}: {
+  props: RenderDialogContentProps;
+  day: PuzzleDay;
+}) {
   const { id } = useTileData();
   const [settings, saveSettings] =
     useTileSettings<JigsawPuzzleTileSettings>(DEFAULT_SETTINGS);
   const removeSavedPuzzles = useSetAtom(removeSavedPuzzlesAtom);
-  const touched = useHasTouchedPuzzles();
+  const touched = Boolean(day.record?.updateTime);
   const goalOptions = usePuzzleGoalOptions();
   // Fall back to no goal if the selected Flex Goal was deleted or isn't daily/weekly
   const puzzleGoal = resolveTileGoalId(settings.puzzleGoal) ?? "none";
@@ -891,8 +926,10 @@ function SettingsTab({ props }: { props: RenderDialogContentProps }) {
 
   // What the form showed or last saved, to tell when a value really changed
   const applied = useRef<JigsawPuzzleTileSettings>(defaultValues);
+  const goals = useAtomValue(allFlexGoalsAtom);
 
   const handleChange = (values: JigsawPuzzleTileSettings) => {
+    if (day.historical) return;
     const previous = applied.current;
     if (
       values.puzzlePieces === previous.puzzlePieces &&
@@ -906,49 +943,120 @@ function SettingsTab({ props }: { props: RenderDialogContentProps }) {
     const startsNewPuzzle =
       values.puzzlePieces !== previous.puzzlePieces ||
       Boolean(values.puzzleRotation) !== Boolean(previous.puzzleRotation);
-    if (startsNewPuzzle) {
-      clearTilePuzzles(id);
-      removeSavedPuzzles(id).catch((error: unknown) =>
+    const completed = day.record?.solved === true;
+    if (
+      completed &&
+      day.record &&
+      day.puzzleKey &&
+      (day.record.date !== day.date || day.storedWeekly === undefined)
+    ) {
+      // Pin a carried-over weekly win to today before changing the defaults.
+      savePuzzleRecord(id, { ...day.record, ...day.puzzleKey });
+    }
+    if (values.puzzleGoal !== previous.puzzleGoal) {
+      // Legacy saves predate the weekly flag. Resolve their period while the
+      // previous goal is still selected, before a cadence change hides them.
+      const weekly = day.puzzleKey?.weekly === true;
+      const puzzles = readLocalPuzzles();
+      let changed = false;
+      const updated = puzzles.map((puzzle) => {
+        if (puzzle.id !== `${id}:${puzzle.date}`) return puzzle;
+        if (!completed && !startsNewPuzzle && puzzle.date === day.date) {
+          changed = true;
+          return {
+            ...puzzle,
+            weekly:
+              goals.find((goal) => goal.id === values.puzzleGoal)?.period ===
+              "weekly",
+            unlockedFraction:
+              previous.puzzleGoal === "none" && !puzzle.solved
+                ? 0
+                : puzzle.unlockedFraction,
+            updateTime: new Date().toISOString(),
+          };
+        }
+        if (puzzle.weekly !== undefined) return puzzle;
+        changed = true;
+        return {
+          ...puzzle,
+          weekly:
+            weekly &&
+            dayjs(puzzle.date).startOf("week").isSame(puzzle.date, "day"),
+        };
+      });
+      if (changed) writeLocalPuzzles(updated);
+    }
+    if (startsNewPuzzle && !completed) {
+      clearPuzzleRecord(id, day.date);
+      removeSavedPuzzles(id, day.date).catch((error: unknown) =>
         logError("Unable to remove puzzles from settings", error),
       );
       showSuccessToast("Puzzle reset");
     }
-    saveSettings({ ...settings, ...values });
+    saveSettings({
+      ...settings,
+      ...values,
+      puzzleResetDate: completed
+        ? formatAsDate(dayjs(day.date).add(1, "day"))
+        : startsNewPuzzle
+          ? day.date
+          : settings.puzzleResetDate,
+    });
   };
 
   return (
     <FormContainer defaultValues={defaultValues}>
-      <WatchSettings onChange={handleChange} />
+      {!day.historical && <WatchSettings onChange={handleChange} />}
       <DialogContent>
-        {touched && (
-          <Alert severity="warning" className="mt-2">
-            Changing the number of pieces or random rotation starts a new puzzle
-            right away and discards your progress on this tile&apos;s puzzles.
+        {day.historical ? (
+          <Alert severity="info">
+            Settings are locked for this day.{" "}
+            {Math.round((day.record?.unlockedFraction ?? 1) * 100)}% of pieces
+            unlocked.
           </Alert>
+        ) : day.record?.solved ? (
+          <Alert severity="info">
+            Today&apos;s puzzle is complete. Settings changes apply starting
+            tomorrow.
+          </Alert>
+        ) : (
+          touched && (
+            <Alert severity="warning" className="mt-2">
+              Changing the number of pieces or random rotation starts a new
+              puzzle for this day. Earlier days keep their progress.
+            </Alert>
+          )
         )}
-        <FormRows mt={2}>
-          <FormRow alignItems="flex-start">
-            <SelectElement
-              name="puzzlePieces"
-              label="Pieces"
-              options={PUZZLE_PIECE_OPTIONS}
-              className="min-w-[200px]"
-            />
-            <SelectElement
-              name="puzzleGoal"
-              label="Unlock pieces with goal"
-              options={goalOptions}
-              helperText={<FlexGoalsHelperText />}
-              className="min-w-[250px]"
-            />
-          </FormRow>
-          <FormRow>
-            <CheckboxElement
-              name="puzzleRotation"
-              label="Randomize rotation (click to rotate pieces)"
-            />
-          </FormRow>
-        </FormRows>
+        {day.historical ? (
+          <Typography>
+            About {day.record?.numPieces} pieces. Rotation{" "}
+            {day.record?.allowRotation ? "on" : "off"}
+          </Typography>
+        ) : (
+          <FormRows mt={2}>
+            <FormRow alignItems="flex-start">
+              <SelectElement
+                name="puzzlePieces"
+                label="Pieces"
+                options={PUZZLE_PIECE_OPTIONS}
+                className="min-w-[200px]"
+              />
+              <SelectElement
+                name="puzzleGoal"
+                label="Unlock pieces with goal"
+                options={goalOptions}
+                helperText={<FlexGoalsHelperText />}
+                className="min-w-[250px]"
+              />
+            </FormRow>
+            <FormRow>
+              <CheckboxElement
+                name="puzzleRotation"
+                label="Randomize rotation (click to rotate pieces)"
+              />
+            </FormRow>
+          </FormRows>
+        )}
         <Typography
           variant="caption"
           color="text.secondary"
@@ -973,10 +1081,12 @@ function SettingsTab({ props }: { props: RenderDialogContentProps }) {
 function PuzzleDialogContent(props: RenderDialogContentProps) {
   const [settings] =
     useTileSettings<JigsawPuzzleTileSettings>(DEFAULT_SETTINGS);
-  const { image, isLoading, isNotAvailable } = useTileImage();
-  const { oldCompleted } = usePuzzleAvailability();
-  const puzzleKey = usePuzzleKey(settings, image);
-  const date = usePuzzleDate();
+  const synced = useSyncPuzzlesOnLoad();
+  const day = usePuzzleDay(settings);
+  const { image, isLoading, isNotAvailable } = useTileImage(day.imageDate);
+  const { oldCompleted, available } = usePuzzleAvailability();
+  const { date } = day;
+  const puzzleKey = available && !oldCompleted ? day.puzzleKey : undefined;
   const selectedDay = useSelectedDay();
   const setDialogOpen = useSetAtom(puzzleDialogOpenAtom);
   const syncPuzzles = useSyncPuzzles();
@@ -996,6 +1106,13 @@ function PuzzleDialogContent(props: RenderDialogContentProps) {
       : isNotAvailable
         ? "puzzle"
         : "settings";
+
+  if (!synced)
+    return (
+      <DialogContent>
+        <PuzzleNotStarted />
+      </DialogContent>
+    );
 
   return (
     <>
@@ -1034,15 +1151,22 @@ function PuzzleDialogContent(props: RenderDialogContentProps) {
         <PuzzleTab
           image={image}
           puzzleKey={puzzleKey}
-          settings={settings}
+          key={date}
+          day={day}
           props={props}
         />
       ) : activeTab === "puzzle" && image && oldCompleted ? (
         <DialogContent className="h-[70vh] min-h-[300px]">
           <PuzzleImage image={image} fit="contain" />
         </DialogContent>
+      ) : oldCompleted && !day.record ? (
+        <DialogContent>
+          <Alert severity="info">
+            Settings are locked for this completed puzzle.
+          </Alert>
+        </DialogContent>
       ) : (
-        <SettingsTab props={props} />
+        <SettingsTab key={date} props={props} day={day} />
       )}
     </>
   );

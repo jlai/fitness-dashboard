@@ -1,6 +1,7 @@
 "use client";
 
 import type { JigsawPolyPiece, JigsawPuzzle } from "jigsawpuzzlegame";
+import dayjs from "dayjs";
 import { useEffect, useRef } from "react";
 
 import {
@@ -11,6 +12,7 @@ import {
   savePuzzleRecord,
   unlockedPieceKeys,
   type PuzzleKey,
+  type PuzzleRecord,
 } from "./puzzle-state";
 
 export interface PuzzlePieceCounts {
@@ -86,7 +88,7 @@ export function PuzzleBoard({
   tileId,
   puzzleKey,
   unlockedFraction,
-  keepUnlocked,
+  initialRecord,
   onSolved,
   onPieceCounts,
 }: {
@@ -94,8 +96,7 @@ export function PuzzleBoard({
   puzzleKey: PuzzleKey;
   /** 0 to 1: share of pieces available, based on goal progress */
   unlockedFraction: number;
-  /** Remember the most pieces unlocked, so they stay unlocked if goals change */
-  keepUnlocked: boolean;
+  initialRecord?: PuzzleRecord;
   onSolved: () => void;
   onPieceCounts: (counts: PuzzlePieceCounts) => void;
 }) {
@@ -104,20 +105,20 @@ export function PuzzleBoard({
   // Read from the animation loop so unlocking doesn't recreate the puzzle
   const latest = useRef({
     unlockedFraction,
-    keepUnlocked,
+    initialRecord,
     onSolved,
     onPieceCounts,
   });
   useEffect(() => {
     latest.current = {
       unlockedFraction,
-      keepUnlocked,
+      initialRecord,
       onSolved,
       onPieceCounts,
     };
   });
 
-  const { date, imageUrl, numPieces, allowRotation } = puzzleKey;
+  const { date, imageUrl, numPieces, allowRotation, weekly } = puzzleKey;
 
   useEffect(() => {
     const container = containerRef.current;
@@ -128,9 +129,18 @@ export function PuzzleBoard({
     let cancelled = false;
     let jigsaw: JigsawPuzzle | undefined;
     let frameId: number | undefined;
-    const key = { date, imageUrl, numPieces, allowRotation };
-    const record = parsePuzzleRecord(readRawPuzzleRecords(), tileId, key);
-    let bestFraction = record?.unlockedFraction ?? 0;
+    const key = { date, imageUrl, numPieces, allowRotation, weekly };
+    const seed = weekly
+      ? dayjs(date).startOf("week").format("YYYY-MM-DD")
+      : date;
+    const record =
+      parsePuzzleRecord(readRawPuzzleRecords(), tileId, key) ??
+      latest.current.initialRecord;
+    let bestFraction = Math.max(
+      record?.unlockedFraction ?? 0,
+      latest.current.unlockedFraction,
+    );
+    let isSolved = record?.solved ?? false;
     // Only moves by the player change this
     let updateTime = record?.updateTime;
 
@@ -141,13 +151,14 @@ export function PuzzleBoard({
       if (userInitiated) {
         updateTime = new Date().toISOString();
       }
+      isSolved ||= solved;
       jigsaw.save((saved) => {
         if (isUsableSave(saved)) {
           savePuzzleRecord(tileId, {
             ...key,
             saved,
-            solved,
-            unlockedFraction: bestFraction || undefined,
+            solved: isSolved,
+            unlockedFraction: bestFraction,
             updateTime,
           });
         }
@@ -178,7 +189,7 @@ export function PuzzleBoard({
       }
 
       const goalFraction = latest.current.unlockedFraction;
-      if (latest.current.keepUnlocked && goalFraction > bestFraction) {
+      if (goalFraction > bestFraction) {
         bestFraction = goalFraction;
         if (savedInitialLayout) {
           save();
@@ -188,7 +199,7 @@ export function PuzzleBoard({
       const cacheKey = `${nx}x${ny}:${fraction}`;
       if (cacheKey !== lockCacheKey) {
         lockCacheKey = cacheKey;
-        unlocked = unlockedPieceKeys(nx, ny, fraction, date);
+        unlocked = unlockedPieceKeys(nx, ny, fraction, seed);
         latest.current.onPieceCounts({
           unlocked: unlocked.size,
           total: nx * ny,
@@ -239,7 +250,7 @@ export function PuzzleBoard({
       }
       jigsaw?.destroy();
     };
-  }, [tileId, date, imageUrl, numPieces, allowRotation]);
+  }, [tileId, date, imageUrl, numPieces, allowRotation, weekly]);
 
   return (
     <div

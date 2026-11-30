@@ -342,6 +342,7 @@ export type StoredPuzzle = {
   date: string;
   imageUrl: string;
   numPieces: number;
+  weekly?: boolean;
   allowRotation?: boolean;
   unlockedFraction?: number;
   saved?: string;
@@ -355,6 +356,7 @@ export const puzzleSchema = z.object({
   date: goalDateSchema,
   imageUrl: z.string().max(2048),
   numPieces: z.number().int().min(1).max(1000),
+  weekly: z.boolean().optional(),
   allowRotation: z.boolean().optional(),
   unlockedFraction: z.number().min(0).max(1).optional(),
   saved: z.string().max(1_000_000).optional(),
