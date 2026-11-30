@@ -10,6 +10,7 @@ import { FlexSpacer } from "@/components/layout/flex";
 
 import { selectedDayAtom, editingGridAtom } from "./state";
 import AddTileButton from "./add-tile";
+import DashboardControls from "./dashboard-switcher";
 
 export default function GridControlBar() {
   const [selectedDay, setSelectedDay] = useAtom(selectedDayAtom);
@@ -22,6 +23,7 @@ export default function GridControlBar() {
         onSelectDay={setSelectedDay}
         disableFuture
       />
+      <DashboardControls editing={editingGrid} />
       <FlexSpacer />
       <Stack direction="row" alignItems="center" columnGap={4}>
         {editingGrid && <AddTileButton />}

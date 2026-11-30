@@ -375,7 +375,13 @@ export const puzzlesDataSchema = z.object({
   completedPuzzleDates: z.array(goalDateSchema).optional(),
 }) as z.ZodType<PuzzlesData>;
 
-export const dashboardsStoredSchema = storedDataSchema(dashboardsDataSchema);
+export const dashboardsStoredSchema = storedDataSchema(
+  dashboardsDataSchema.refine(({ dashboards }) =>
+    dashboards.every(
+      (dashboard) => dashboard.name !== "Main" || dashboard.id === "main",
+    ),
+  ),
+);
 export const clientOnlyGoalsStoredSchema = storedDataSchema(
   clientOnlyGoalsDataSchema,
 );

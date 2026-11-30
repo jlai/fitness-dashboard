@@ -43,6 +43,7 @@ import {
 import {
   migrateClientOnlyFavoriteFoodsData,
   migrateClientOnlyFoodsData,
+  migrateDashboardsData,
   migrateMealsStoredData,
 } from "@/storage/settings-storage/migrations";
 import { isStoredDataEnvelope } from "@/storage/settings-storage/types";
@@ -105,7 +106,8 @@ const settingsBlobDefinitions: Record<
 > = {
   [SETTINGS_STORAGE_KEYS.dashboards]: {
     schema: dashboardsStoredSchema,
-    version: 1,
+    version: 2,
+    migrate: migrateDashboardsData,
   },
   [SETTINGS_STORAGE_KEYS.clientOnlyGoals]: {
     schema: clientOnlyGoalsStoredSchema,

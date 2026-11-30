@@ -16,20 +16,17 @@ import { increasedTileLimitsAtom } from "@/storage/settings";
 
 import { TILE_TYPES, TileDefinition } from "./tiles";
 
-/** Sync read of async tile layout; keep prior tiles while a refresh is pending. */
-const userTilesValueAtom = unwrap(userTilesAtom, (prev) => prev);
 const increasedTileLimitsValueAtom = unwrap(
   increasedTileLimitsAtom,
   () => false,
 );
 
 export default function AddTileButton() {
-  const userTiles = useAtomValue(userTilesValueAtom);
+  const userTiles = useAtomValue(userTilesAtom);
   const setUserTiles = useSetAtom(userTilesAtom);
   const increasedTileLimits = useAtomValue(increasedTileLimitsValueAtom);
 
   const tilesReady = userTiles !== undefined;
-  const resolvedTiles = userTiles ?? [];
 
   const popupState = usePopupState({
     variant: "popover",
@@ -38,11 +35,11 @@ export default function AddTileButton() {
 
   const tileCountByType = useMemo(() => {
     const countByType = new Map<string, number>();
-    for (const { type } of resolvedTiles) {
+    for (const { type } of userTiles ?? []) {
       countByType.set(type, (countByType.get(type) ?? 0) + 1);
     }
     return countByType;
-  }, [resolvedTiles]);
+  }, [userTiles]);
 
   const availableTileDefs = useMemo(() => {
     return [...Object.entries(TILE_TYPES)].filter(([type, tileDef]) => {
@@ -69,7 +66,7 @@ export default function AddTileButton() {
         h: tileDef.h,
       };
 
-      setUserTiles([...userTiles, newTile]);
+      setUserTiles((tiles) => [...tiles, newTile]);
       popupState.close();
     },
     [setUserTiles, userTiles, popupState],

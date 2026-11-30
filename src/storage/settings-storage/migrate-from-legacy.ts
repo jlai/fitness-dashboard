@@ -15,12 +15,11 @@ import { clientOnlyFoodsAtom } from "@/storage/client-only-foods";
 import { clientOnlyGoalsAtom } from "@/storage/goals";
 import { mealsAtom } from "@/storage/meals";
 import { settingsBlobAtom, DEFAULT_FDA_MACRO_GOALS } from "@/storage/settings";
-import { dashboardsAtom, userTilesAtom, type UserTile } from "@/storage/tiles";
+import { setDashboardTilesAtom, type UserTile } from "@/storage/tiles";
 import {
-  createDefaultDashboardsData,
+  getDefaultTiles,
   createDefaultSettingsData,
   userTileSchema,
-  type DashboardsData,
   type SettingsData,
   type SettingsPrefs,
 } from "@/storage/settings-storage";
@@ -182,21 +181,6 @@ function readLegacyTiles(): UserTile[] | undefined {
   return parsed.data;
 }
 
-function readLegacyDashboards(tiles: UserTile[] | undefined): DashboardsData {
-  if (tiles !== undefined) {
-    return {
-      dashboards: [
-        {
-          id: crypto.randomUUID(),
-          name: "Main",
-          tiles,
-        },
-      ],
-    };
-  }
-  return createDefaultDashboardsData();
-}
-
 /**
  * Import legacy localStorage data (prefs, dashboard tiles, and the Fitbit
  * migration backup) into the current SettingsStorage backend via jotai atoms
@@ -209,13 +193,13 @@ export async function importLegacySettings() {
       ...readLegacySettingsPrefs(),
     },
   };
-  const dashboards = readLegacyDashboards(readLegacyTiles());
+  const tiles = readLegacyTiles() ?? getDefaultTiles();
   const { clientOnlyGoals, meals, clientOnlyFoods } =
     readFitbitMigrationSettings();
 
   const store = getDefaultStore();
   await store.set(settingsBlobAtom, settingsData);
-  await store.set(dashboardsAtom, dashboards);
+  await store.set(setDashboardTilesAtom, "main", tiles);
   await store.set(clientOnlyGoalsAtom, clientOnlyGoals);
   await store.set(mealsAtom, meals);
   await store.set(clientOnlyFoodsAtom, clientOnlyFoods);
@@ -228,7 +212,7 @@ export async function importFitbitMigrationFile(backup: MigrationBackup) {
     readFitbitMigrationSettings(backup);
   const store = getDefaultStore();
   if (tiles !== undefined) {
-    await store.set(userTilesAtom, tiles);
+    await store.set(setDashboardTilesAtom, "main", tiles);
   }
   await store.set(clientOnlyGoalsAtom, clientOnlyGoals);
   await store.set(mealsAtom, meals);

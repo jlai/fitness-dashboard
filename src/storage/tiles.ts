@@ -1,16 +1,18 @@
 "use client";
 
 import { atom } from "jotai";
-import { RESET } from "jotai/utils";
+import { RESET, unwrap } from "jotai/utils";
 
 import {
   createDefaultDashboardsData,
   createSettingsBlobAtom,
   dashboardsStoredSchema,
+  getDefaultTiles,
   SETTINGS_STORAGE_KEYS,
   type DashboardsData,
   type Dashboard,
 } from "@/storage/settings-storage";
+import { migrateDashboardsData } from "@/storage/settings-storage/migrations";
 
 export interface UserTile<TSettings = unknown> {
   id: string;
@@ -23,99 +25,150 @@ export interface UserTile<TSettings = unknown> {
 }
 
 export type { Dashboard, DashboardsData };
+export const MAX_DASHBOARDS = 3;
 
-export const dashboardsAtom = createSettingsBlobAtom({
+const dashboardBlobAtom = createSettingsBlobAtom({
   key: SETTINGS_STORAGE_KEYS.dashboards,
   schema: dashboardsStoredSchema,
   defaultData: createDefaultDashboardsData,
+  version: 2,
+  migrate: migrateDashboardsData,
 });
 
-function mainDashboard(data: DashboardsData): Dashboard | undefined {
-  return (
-    data.dashboards.find((dashboard) => dashboard.name === "Main") ??
-    data.dashboards[0]
-  );
-}
-
-function isPromiseLike<T>(value: T | Promise<T>): value is Promise<T> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as Promise<T>).then === "function"
-  );
-}
-
-/**
- * Façade over the Main (or first) dashboard's tiles.
- * Supports jotai RESET by restoring default dashboards.
- */
-export const userTilesAtom = atom(
-  (get) => {
-    const dataOrPromise = get(dashboardsAtom);
-
-    if (isPromiseLike(dataOrPromise)) {
-      return dataOrPromise.then((data) => mainDashboard(data)?.tiles ?? []);
-    }
-
-    return mainDashboard(dataOrPromise)?.tiles ?? [];
-  },
-  async (
+// Grid events and button clicks can both edit the same settings blob.
+const pendingWriteAtom = atom<Promise<void> | null>(null);
+export const dashboardsAtom = atom(
+  (get) => get(dashboardBlobAtom),
+  (
     get,
     set,
-    update:
-      | Array<UserTile>
-      | ((prev: Array<UserTile>) => Array<UserTile>)
-      | typeof RESET,
+    update: DashboardsData | ((data: DashboardsData) => DashboardsData),
   ) => {
-    if (update === RESET) {
-      await set(dashboardsAtom, RESET);
-      return;
-    }
-
-    const data = await get(dashboardsAtom);
-    const dashboards = [...data.dashboards];
-    let index = dashboards.findIndex((dashboard) => dashboard.name === "Main");
-    if (index < 0) {
-      index = 0;
-    }
-
-    if (!dashboards[index]) {
-      const defaults = createDefaultDashboardsData();
-      const tiles =
-        typeof update === "function"
-          ? update(defaults.dashboards[0]!.tiles)
-          : update;
-      await set(dashboardsAtom, {
-        dashboards: [
-          {
-            ...defaults.dashboards[0]!,
-            tiles,
-          },
-        ],
-      });
-      return;
-    }
-
-    const current = dashboards[index]!;
-    const tiles = typeof update === "function" ? update(current.tiles) : update;
-    dashboards[index] = { ...current, tiles };
-    await set(dashboardsAtom, { dashboards });
+    const previous = get(pendingWriteAtom);
+    const write = (previous ?? Promise.resolve()).then(() =>
+      set(dashboardBlobAtom, update),
+    );
+    set(
+      pendingWriteAtom,
+      write.catch(() => {}),
+    );
+    return write;
   },
+);
+
+export const dashboardDataValueAtom = unwrap(
+  dashboardsAtom,
+  (previous) => previous,
+);
+export const selectedDashboardIdAtom = atom("main");
+export const activeDashboardAtom = atom((get) => {
+  const data = get(dashboardDataValueAtom);
+  if (!data) return undefined;
+  const selected = get(selectedDashboardIdAtom);
+  return (
+    data.dashboards.find(({ id }) => id === selected) ??
+    data.dashboards.find(({ id }) => id === "main") ??
+    data.dashboards[0] ??
+    createDefaultDashboardsData().dashboards[0]
+  );
+});
+
+export const addDashboardAtom = atom(
+  null,
+  async (_get, set, requestedName?: string) => {
+    const id = crypto.randomUUID();
+    const trimmed = requestedName?.trim();
+    if (requestedName !== undefined && (!trimmed || trimmed === "Main"))
+      throw new Error("Enter a dashboard name other than Main.");
+    let added = false;
+    await set(dashboardsAtom, (data) => {
+      const dashboards = data.dashboards.length
+        ? data.dashboards
+        : createDefaultDashboardsData().dashboards;
+      if (dashboards.length >= MAX_DASHBOARDS) return data;
+      let name = trimmed;
+      if (!name) {
+        let number = dashboards.length + 1;
+        while (
+          dashboards.some(
+            (dashboard) => dashboard.name === `Dashboard ${number}`,
+          )
+        )
+          number++;
+        name = `Dashboard ${number}`;
+      }
+      added = true;
+      return { dashboards: [...dashboards, { id, name, tiles: [] }] };
+    });
+    if (added) set(selectedDashboardIdAtom, id);
+  },
+);
+
+export const renameDashboardAtom = atom(
+  null,
+  async (_get, set, id: string, value: string) => {
+    if (id === "main") throw new Error("Main cannot be renamed.");
+    const name = value.trim();
+    if (!name || name === "Main")
+      throw new Error("Enter a dashboard name other than Main.");
+    await set(dashboardsAtom, ({ dashboards }) => ({
+      dashboards: dashboards.map((dashboard) =>
+        dashboard.id === id ? { ...dashboard, name } : dashboard,
+      ),
+    }));
+  },
+);
+
+export const removeDashboardAtom = atom(null, async (get, set, id: string) => {
+  if (id === "main") throw new Error("Main cannot be removed.");
+  await set(dashboardsAtom, ({ dashboards }) => ({
+    dashboards: dashboards.filter((dashboard) => dashboard.id !== id),
+  }));
+  if (get(selectedDashboardIdAtom) === id) set(selectedDashboardIdAtom, "main");
+});
+
+type TileUpdate =
+  UserTile[] | ((tiles: UserTile[]) => UserTile[]) | typeof RESET;
+
+export const setDashboardTilesAtom = atom(
+  null,
+  async (_get, set, id: string, update: TileUpdate) => {
+    await set(dashboardsAtom, (data) => {
+      const dashboards = data.dashboards.length
+        ? data.dashboards
+        : createDefaultDashboardsData().dashboards;
+      return {
+        dashboards: dashboards.map((dashboard) => {
+          if (dashboard.id !== id) return dashboard;
+          const tiles =
+            update === RESET
+              ? id === "main"
+                ? getDefaultTiles()
+                : []
+              : typeof update === "function"
+                ? update(dashboard.tiles)
+                : update;
+          return { ...dashboard, tiles };
+        }),
+      };
+    });
+  },
+);
+
+export const userTilesAtom = atom(
+  (get) => get(activeDashboardAtom)?.tiles,
+  (get, set, update: TileUpdate) =>
+    set(
+      setDashboardTilesAtom,
+      get(activeDashboardAtom)?.id ?? get(selectedDashboardIdAtom),
+      update,
+    ),
 );
 
 export const updateTileSettingsAtom = atom(
   null,
-  async (get, set, id: string, settings: unknown) => {
-    const tiles = await get(userTilesAtom);
-
-    const updatedTiles = tiles.map((tile) => {
-      if (tile.id === id) {
-        return { ...tile, settings };
-      }
-
-      return tile;
-    });
-
-    await set(userTilesAtom, updatedTiles);
-  },
+  (_get, set, id: string, settings: unknown) =>
+    set(userTilesAtom, (tiles) =>
+      tiles.map((tile) => (tile.id === id ? { ...tile, settings } : tile)),
+    ),
 );

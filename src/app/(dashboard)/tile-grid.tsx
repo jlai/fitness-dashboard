@@ -1,7 +1,6 @@
 "use client";
 
 import { useAtomValue, useSetAtom } from "jotai";
-import { unwrap } from "jotai/utils";
 import { useCallback, useMemo } from "react";
 import {
   GridStackNode,
@@ -11,7 +10,7 @@ import {
 import { Box, CircularProgress, Typography } from "@mui/material";
 import { DeleteOutlineOutlined as TrashIcon } from "@mui/icons-material";
 
-import { userTilesAtom } from "@/storage/tiles";
+import { activeDashboardAtom, setDashboardTilesAtom } from "@/storage/tiles";
 
 import { Grid, GridStackReactWidget } from "./grid";
 import { editingGridAtom } from "./state";
@@ -22,9 +21,6 @@ type GridData = {
   type: string;
   settings: unknown;
 };
-
-/** Sync read of async tile layout; keep prior tiles while a refresh is pending. */
-const userTilesValueAtom = unwrap(userTilesAtom, (prev) => prev);
 
 const GRID_OPTIONS: GridStackOptions = {
   margin: 6,
@@ -53,8 +49,10 @@ function renderTile({ id, data, w, h }: GridStackReactWidget<GridData>) {
 }
 
 export default function TileGrid() {
-  const userTiles = useAtomValue(userTilesValueAtom);
-  const setUserTiles = useSetAtom(userTilesAtom);
+  const dashboard = useAtomValue(activeDashboardAtom);
+  const userTiles = dashboard?.tiles;
+  const dashboardId = dashboard?.id;
+  const setTiles = useSetAtom(setDashboardTilesAtom);
   const editingGrid = useAtomValue(editingGridAtom);
 
   const layout = useMemo(
@@ -75,7 +73,7 @@ export default function TileGrid() {
 
   const updateTiles = useCallback(
     (event: Event, nodes: GridStackNode[]) => {
-      if (!userTiles) {
+      if (!dashboardId || !editingGrid) {
         return;
       }
 
@@ -92,40 +90,37 @@ export default function TileGrid() {
         new Map<string, GridStackNode>(),
       );
 
-      const updatedTiles = userTiles.map((tile) => {
-        const node = changesById.get(tile.id);
+      setTiles(dashboardId, (tiles) =>
+        tiles.map((tile) => {
+          const node = changesById.get(tile.id);
 
-        return node
-          ? {
-              ...tile,
-              x: node.x ?? tile.x,
-              y: node.y ?? tile.y,
-              w: node.w ?? tile.w,
-              h: node.h ?? tile.h,
-            }
-          : tile;
-      });
-
-      // Don't save changes from window resizes
-      if (editingGrid) {
-        setUserTiles(updatedTiles);
-      }
+          return node
+            ? {
+                ...tile,
+                x: node.x ?? tile.x,
+                y: node.y ?? tile.y,
+                w: node.w ?? tile.w,
+                h: node.h ?? tile.h,
+              }
+            : tile;
+        }),
+      );
     },
-    [userTiles, setUserTiles, editingGrid],
+    [dashboardId, setTiles, editingGrid],
   );
 
   const removeTiles = useCallback(
     (event, nodes) => {
-      if (!userTiles) {
+      if (!dashboardId) {
         return;
       }
 
       const removedIds = new Set(nodes.map((node) => node.id));
-      const updatedTiles = userTiles.filter((tile) => !removedIds.has(tile.id));
-
-      setUserTiles(updatedTiles);
+      setTiles(dashboardId, (tiles) =>
+        tiles.filter((tile) => !removedIds.has(tile.id)),
+      );
     },
-    [userTiles, setUserTiles],
+    [dashboardId, setTiles],
   ) as GridStackNodesHandler;
 
   if (userTiles === undefined) {
@@ -151,6 +146,7 @@ export default function TileGrid() {
         </div>
       </section>
       <Grid<GridData>
+        key={dashboardId}
         layout={layout}
         options={GRID_OPTIONS}
         disableDrag={!editingGrid}

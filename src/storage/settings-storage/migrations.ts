@@ -7,7 +7,7 @@ import {
 import { SETTINGS_STORAGE_KEYS } from "./keys";
 import { loadSettingsBlob, type SettingsBlobOptions } from "./blob-storage";
 import { createDefaultClientOnlyFoodsData } from "./defaults";
-import { clientOnlyFoodsStoredSchema } from "./schemas";
+import { clientOnlyFoodsStoredSchema, dashboardsDataSchema } from "./schemas";
 import type { SettingsStorage, StoredData } from "./types";
 import type {
   ClientOnlyFoodsData,
@@ -23,6 +23,19 @@ export const clientOnlyFoodsBlobOptions: SettingsBlobOptions<ClientOnlyFoodsData
     version: 3,
     migrate: migrateClientOnlyFoodsData,
   };
+
+export function migrateDashboardsData(stored: StoredData<unknown>) {
+  const { dashboards } = dashboardsDataSchema.parse(stored.data);
+  return {
+    ...stored,
+    version: 2,
+    data: {
+      dashboards: dashboards.map((dashboard) =>
+        dashboard.name === "Main" ? { ...dashboard, id: "main" } : dashboard,
+      ),
+    },
+  };
+}
 
 function isLegacyServerFoodReference(value: string): boolean {
   const foodId = foodIdFromReference(value);

@@ -96,12 +96,12 @@ export const test = base.extend({
 
     await use(page);
   },
-  storageState: async ({}, use) => {
+  storageState: async ({ baseURL }, use) => {
     await use({
       cookies: [],
       origins: [
         {
-          origin: "http://127.0.0.1:3100",
+          origin: new URL(baseURL!).origin,
           localStorage: [
             {
               name: "auth:encrypted-health-token",

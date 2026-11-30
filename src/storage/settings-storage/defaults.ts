@@ -148,7 +148,7 @@ export function createDefaultDashboardsData(): DashboardsData {
   return {
     dashboards: [
       {
-        id: "default",
+        id: "main",
         name: "Main",
         tiles: getDefaultTiles(),
       },
