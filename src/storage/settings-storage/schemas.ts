@@ -325,6 +325,8 @@ export const flexGoalSchema = z.object({
       seenAt: z.iso.datetime().optional(),
     })
     .optional(),
+  createdAt: z.iso.datetime().optional(),
+  updatedAt: z.iso.datetime().optional(),
 }) as z.ZodType<FlexGoal>;
 
 export type { FlexGoal, FlexGoalsData };

@@ -214,9 +214,12 @@ function goalToFormValues(
 function sameDefinition(a: FlexGoal, b: FlexGoal) {
   // Compare in canonical units, so a changed unit preference isn't a change
   const definition = (goal: FlexGoal) => {
-    const { name, resolution, ...rest } = toCanonicalGoal(goal);
+    const { name, resolution, createdAt, updatedAt, ...rest } =
+      toCanonicalGoal(goal);
     void name;
     void resolution;
+    void createdAt;
+    void updatedAt;
     return JSON.stringify(rest, (_key, value: unknown) =>
       typeof value === "number" ? Math.round(value * 1e6) / 1e6 : value,
     );
@@ -555,6 +558,9 @@ function GoalEditorBody({
       values,
       preferredGoalUnit(values.stat, units),
     );
+    const now = new Date().toISOString();
+    goal.createdAt = original?.createdAt ?? now;
+    goal.updatedAt = now;
     // Keep a timed goal's result unless what it measures changed
     if (original?.resolution && sameDefinition(original, goal)) {
       goal.resolution = original.resolution;

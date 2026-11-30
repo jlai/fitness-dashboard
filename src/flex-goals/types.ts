@@ -100,6 +100,10 @@ export interface FlexGoal {
   sleepWindow?: [number, number];
   /** Timed goals: recorded when the goal is first seen completed or failed */
   resolution?: FlexGoalResolution;
+  /** ISO timestamp of when the goal was created; absent on older goals */
+  createdAt?: string;
+  /** ISO timestamp of the last user edit; absent on older goals */
+  updatedAt?: string;
 }
 
 export interface FlexGoalResolution {
