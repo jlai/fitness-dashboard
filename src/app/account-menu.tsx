@@ -17,7 +17,8 @@ import {
   Divider,
 } from "@mui/material";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect } from "react";
 import {
   usePopupState,
   bindTrigger,
@@ -59,22 +60,25 @@ export default function AccountMenu() {
   const setWhatsNewSeen = useSetAtom(whatsNewSeenAtom);
   const showBadge = isWhatsNewUnseen(whatsNewSeen);
 
-  const [openedWithBadge, setOpenedWithBadge] = useState(false);
-
-  const trigger = bindTrigger(popupState);
-  const handleTriggerClicked = (event: React.MouseEvent<HTMLElement>) => {
-    trigger.onClick(event);
-    if (showBadge) setOpenedWithBadge(true);
-  };
-
-  // Keep the badge visible while the menu is open (so it shows on "What's new"),
-  // then record the WHATS_NEW_UPDATED value seen (not the current time) on close.
+  const pathname = usePathname();
+  const localNews = isLocalLink(WHATS_NEW_LINK);
   useEffect(() => {
-    if (!popupState.isOpen && openedWithBadge) {
-      setOpenedWithBadge(false);
-      if (WHATS_NEW_UPDATED) void setWhatsNewSeen(WHATS_NEW_UPDATED);
+    if (
+      localNews &&
+      pathname === WHATS_NEW_LINK.split(/[?#]/)[0] &&
+      showBadge &&
+      WHATS_NEW_UPDATED
+    ) {
+      void setWhatsNewSeen(WHATS_NEW_UPDATED);
     }
-  }, [popupState.isOpen, openedWithBadge, setWhatsNewSeen]);
+  }, [localNews, pathname, showBadge, setWhatsNewSeen]);
+
+  const handleNewsClicked = () => {
+    popupState.close();
+    if (!localNews && WHATS_NEW_UPDATED && showBadge) {
+      void setWhatsNewSeen(WHATS_NEW_UPDATED);
+    }
+  };
 
   const handleLogoutClicked = () => {
     popupState.close();
@@ -88,32 +92,27 @@ export default function AccountMenu() {
 
   return (
     <>
-      <IconButton
-        {...trigger}
-        onClick={handleTriggerClicked}
-        aria-label="open account menu"
-      >
+      <IconButton {...bindTrigger(popupState)} aria-label="open account menu">
         <Badge color="info" variant="dot" invisible={!showBadge}>
           <AccountIcon />
         </Badge>
       </IconButton>
       <Menu {...bindMenu(popupState)}>
         {WHATS_NEW_LINK && (
-          <MenuItem onClick={popupState.close}>
-            <Link
-              href={WHATS_NEW_LINK}
-              {...(isLocalLink(WHATS_NEW_LINK)
-                ? {}
-                : { target: "_blank", rel: "noopener noreferrer" })}
-              className="flex flex-row"
-            >
-              <ListItemIcon>
-                <Badge color="info" variant="dot" invisible={!showBadge}>
-                  <NewsIcon />
-                </Badge>
-              </ListItemIcon>
-              <ListItemText>What&apos;s new</ListItemText>
-            </Link>
+          <MenuItem
+            component={Link}
+            onClick={handleNewsClicked}
+            href={WHATS_NEW_LINK}
+            {...(localNews
+              ? {}
+              : { target: "_blank", rel: "noopener noreferrer" })}
+          >
+            <ListItemIcon>
+              <Badge color="info" variant="dot" invisible={!showBadge}>
+                <NewsIcon />
+              </Badge>
+            </ListItemIcon>
+            <ListItemText>What&apos;s new</ListItemText>
           </MenuItem>
         )}
         <MenuItem onClick={popupState.close}>

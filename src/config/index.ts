@@ -78,7 +78,7 @@ export const WHATS_NEW_LINK =
 
 /**
  * ISO8601 timestamp of when the what's new content was last updated.
- * Used to show a badge until the user opens the account menu.
+ * Used to show a badge until the user opens the news page.
  */
 export const WHATS_NEW_UPDATED = (() => {
   const value = process.env.NEXT_PUBLIC_WHATS_NEW_UPDATED?.trim();
