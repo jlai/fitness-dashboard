@@ -1,0 +1,12 @@
+diff --git a/node_modules/jigsawpuzzlegame/jigsaw-puzzle-game.js b/node_modules/jigsawpuzzlegame/jigsaw-puzzle-game.js
+--- a/node_modules/jigsawpuzzlegame/jigsaw-puzzle-game.js
++++ b/node_modules/jigsawpuzzlegame/jigsaw-puzzle-game.js
+@@ -2035,8 +2035,6 @@
+           this.puzzle.fitAllOnScreen();
+           this.state = 50;
+         } else {
+-          console.error('%c[State Machine] WARNING: RestoredState is NULL - will go through states 25-35 (arrangePiecesAroundCenter may be called!)', 'color: red; font-weight: bold; font-size: 14px;');
+-          console.error('%c[State Machine] This should NOT happen when loading from saved data!', 'color: red; font-weight: bold;');
+           this.state = 25;
+         }
+         break;
