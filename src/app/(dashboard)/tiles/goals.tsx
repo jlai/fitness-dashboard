@@ -5,9 +5,11 @@ import {
 } from "@mui/icons-material";
 import {
   Button,
+  Checkbox,
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControlLabel,
   IconButton,
   LinearProgress,
   Link as MuiLink,
@@ -28,6 +30,7 @@ import { ErrorBoundary } from "@/components/error";
 import { useUnits } from "@/config/units";
 import {
   getGoalPeriodRange,
+  goalEvaluationDay,
   goalProgress,
   isFlexGoalArchived,
   timedGoalDaysLeft,
@@ -60,6 +63,11 @@ import { useTileSettings } from "./tile";
 interface GoalsTileSettings {
   /** Goals to show, in display order */
   goalIds?: string[];
+  /**
+   * Show progress only up to the selected day. By default, weekly, monthly
+   * and timed goals show their status at the end of the period.
+   */
+  pointInTime?: boolean;
 }
 
 const DEFAULT_SETTINGS: GoalsTileSettings = {
@@ -149,8 +157,24 @@ function GoalCaption({ children }: { children: React.ReactNode }) {
   );
 }
 
-function GoalProgressDetails({ goal, day }: { goal: FlexGoal; day: Dayjs }) {
-  const evaluation = useFlexGoalEvaluation(goal, day);
+function GoalProgressDetails({
+  goal,
+  day,
+  today,
+  pointInTime,
+}: {
+  goal: FlexGoal;
+  day: Dayjs;
+  today: Dayjs;
+  pointInTime: boolean;
+}) {
+  // By default, the status at the end of the period (or today, if the period
+  // hasn't ended yet)
+  const evaluationDay = useMemo(
+    () => goalEvaluationDay(goal, day, today, pointInTime),
+    [goal, day, today, pointInTime],
+  );
+  const evaluation = useFlexGoalEvaluation(goal, evaluationDay);
   const units = useGoalThresholdUnits(goal);
   const belowMinimum = isBelowMinimum(goal, evaluation);
   const levelLabel = belowMinimum
@@ -176,6 +200,33 @@ function GoalProgressDetails({ goal, day }: { goal: FlexGoal; day: Dayjs }) {
 function daysLeftLabel(goal: FlexGoal, today: Dayjs) {
   const daysLeft = timedGoalDaysLeft(goal, today);
   return daysLeft === 1 ? "Last day" : `${daysLeft} days left`;
+}
+
+/**
+ * Timed goal progress up to a past day within the goal. Shows only what was
+ * achieved by then; doesn't record a result.
+ */
+function PointInTimeTimedGoalDetails({
+  goal,
+  day,
+}: {
+  goal: FlexGoal;
+  day: Dayjs;
+}) {
+  const evaluation = useFlexGoalEvaluation(goal, day);
+  const units = useGoalThresholdUnits(goal);
+  const levelLabel = LEVEL_LABELS[evaluation.level];
+
+  return (
+    <>
+      <ProgressBar goal={goal} evaluation={evaluation} />
+      <GoalCaption>
+        {units.format(evaluation.value)} /{" "}
+        {units.format(toCanonicalGoal(goal).target)} ·{" "}
+        {levelLabel ?? daysLeftLabel(goal, day)}
+      </GoalCaption>
+    </>
+  );
 }
 
 /** In-progress timed goal; records the result once it is decided. */
@@ -226,12 +277,41 @@ function ResolvedGoalDetails({ goal }: { goal: FlexGoal }) {
   );
 }
 
-function TimedGoalDetails({ goal, today }: { goal: FlexGoal; today: Dayjs }) {
+function TimedGoalDetails({
+  goal,
+  day,
+  today,
+  pointInTime,
+}: {
+  goal: FlexGoal;
+  day: Dayjs;
+  today: Dayjs;
+  pointInTime: boolean;
+}) {
+  const { start } = getGoalPeriodRange(goal, today);
+  const evaluationDay = goalEvaluationDay(goal, day, today, pointInTime);
+
+  // Showing an earlier day's progress instead of the current status
+  if (evaluationDay.isBefore(today, "day")) {
+    if (evaluationDay.isBefore(start, "day")) {
+      return <GoalCaption>Starts {formatGoalDate(goal.startDate)}</GoalCaption>;
+    }
+
+    return (
+      <GoalScopesGate goal={goal}>
+        <ErrorBoundary>
+          <Suspense fallback={<LinearProgress />}>
+            <PointInTimeTimedGoalDetails goal={goal} day={evaluationDay} />
+          </Suspense>
+        </ErrorBoundary>
+      </GoalScopesGate>
+    );
+  }
+
   if (goal.resolution) {
     return <ResolvedGoalDetails goal={goal} />;
   }
 
-  const { start } = getGoalPeriodRange(goal, today);
   if (today.isBefore(start, "day")) {
     return <GoalCaption>Starts {formatGoalDate(goal.startDate)}</GoalCaption>;
   }
@@ -251,10 +331,12 @@ function GoalRow({
   goal,
   day,
   today,
+  pointInTime,
 }: {
   goal: FlexGoal;
   day: Dayjs;
   today: Dayjs;
+  pointInTime: boolean;
 }) {
   const units = useUnits();
 
@@ -267,13 +349,22 @@ function GoalRow({
         </Typography>
       </Typography>
       {goal.period === "timed" ? (
-        // Timed goals follow real dates, not the selected dashboard day
-        <TimedGoalDetails goal={goal} today={today} />
+        <TimedGoalDetails
+          goal={goal}
+          day={day}
+          today={today}
+          pointInTime={pointInTime}
+        />
       ) : (
         <GoalScopesGate goal={goal}>
           <ErrorBoundary>
             <Suspense fallback={<LinearProgress />}>
-              <GoalProgressDetails goal={goal} day={day} />
+              <GoalProgressDetails
+                goal={goal}
+                day={day}
+                today={today}
+                pointInTime={pointInTime}
+              />
             </Suspense>
           </ErrorBoundary>
         </GoalScopesGate>
@@ -329,7 +420,13 @@ export default function GoalsTileContent() {
         ) : (
           <>
             {current.map((goal) => (
-              <GoalRow key={goal.id} goal={goal} day={day} today={today} />
+              <GoalRow
+                key={goal.id}
+                goal={goal}
+                day={day}
+                today={today}
+                pointInTime={settings.pointInTime ?? false}
+              />
             ))}
             {archived.length > 0 && <ArchiveSection goals={archived} />}
           </>
@@ -421,6 +518,29 @@ function AddGoalSelect({
   );
 }
 
+function PointInTimeCheckbox({
+  checked,
+  onChange,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <Tooltip title="If this option is selected, show only the progress achieved up to the selected day">
+      <FormControlLabel
+        className="mt-3 block"
+        control={
+          <Checkbox
+            checked={checked}
+            onChange={(_, value) => onChange(value)}
+          />
+        }
+        label="Show point-in-time progress"
+      />
+    </Tooltip>
+  );
+}
+
 function GoalsDialogContent(props: RenderDialogContentProps) {
   const [settings, saveSettings] =
     useTileSettings<GoalsTileSettings>(DEFAULT_SETTINGS);
@@ -428,6 +548,7 @@ function GoalsDialogContent(props: RenderDialogContentProps) {
   const [ids, setIds] = useState<string[]>(() =>
     (settings.goalIds ?? []).filter((id) => allGoals.some((g) => g.id === id)),
   );
+  const [pointInTime, setPointInTime] = useState(settings.pointInTime ?? false);
   const selected = ids.flatMap((id) => allGoals.find((g) => g.id === id) ?? []);
   const available = allGoals.filter((goal) => !ids.includes(goal.id));
 
@@ -438,7 +559,7 @@ function GoalsDialogContent(props: RenderDialogContentProps) {
   };
 
   const handleSave = () => {
-    saveSettings({ ...settings, goalIds: ids });
+    saveSettings({ ...settings, goalIds: ids, pointInTime });
     props.close();
   };
 
@@ -460,6 +581,7 @@ function GoalsDialogContent(props: RenderDialogContentProps) {
           />
         ))}
         <AddGoalSelect goals={available} onAdd={(id) => setIds([...ids, id])} />
+        <PointInTimeCheckbox checked={pointInTime} onChange={setPointInTime} />
         <Typography variant="body2" className="mt-4">
           Manage Flex Goals in{" "}
           <MuiLink component={NextLink} href="/settings/goals">

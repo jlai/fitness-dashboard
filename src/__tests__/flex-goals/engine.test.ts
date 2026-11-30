@@ -3,6 +3,7 @@ import dayjs from "dayjs";
 import {
   evaluateFlexGoal,
   getGoalPeriodRange,
+  goalEvaluationDay,
   validateFlexGoal,
 } from "@/flex-goals/engine";
 import type { FlexGoal } from "@/flex-goals/types";
@@ -49,6 +50,85 @@ describe("getGoalPeriodRange", () => {
       "2026-11-01",
       "2026-11-30",
     ]);
+  });
+});
+
+describe("goalEvaluationDay", () => {
+  const fmt = (d: dayjs.Dayjs) => d.format("YYYY-MM-DD");
+  const weekly: FlexGoal = { ...base, period: "weekly" };
+  const monthly: FlexGoal = { ...base, period: "monthly" };
+  const timed: FlexGoal = {
+    ...base,
+    period: "timed",
+    startDate: "2026-11-01",
+    endDate: "2026-12-15",
+  };
+  // Wednesday of the previous week
+  const pastDay = dayjs("2026-11-18");
+
+  it("always uses the selected day for daily goals", () => {
+    expect(fmt(goalEvaluationDay(base, pastDay, today, false))).toBe(
+      "2026-11-18",
+    );
+    expect(fmt(goalEvaluationDay(base, pastDay, today, true))).toBe(
+      "2026-11-18",
+    );
+  });
+
+  describe("by default", () => {
+    it("uses the end of a finished period", () => {
+      expect(fmt(goalEvaluationDay(weekly, pastDay, today, false))).toBe(
+        "2026-11-21",
+      );
+      expect(
+        fmt(goalEvaluationDay(monthly, dayjs("2026-10-10"), today, false)),
+      ).toBe("2026-10-31");
+    });
+
+    it("uses today if the period hasn't ended yet", () => {
+      expect(
+        fmt(goalEvaluationDay(weekly, dayjs("2026-11-23"), today, false)),
+      ).toBe("2026-11-25");
+      expect(
+        fmt(goalEvaluationDay(monthly, dayjs("2026-11-02"), today, false)),
+      ).toBe("2026-11-25");
+    });
+
+    it("uses today for timed goals", () => {
+      expect(fmt(goalEvaluationDay(timed, pastDay, today, false))).toBe(
+        "2026-11-25",
+      );
+    });
+  });
+
+  describe("with point-in-time progress", () => {
+    it("uses the selected day", () => {
+      expect(fmt(goalEvaluationDay(weekly, pastDay, today, true))).toBe(
+        "2026-11-18",
+      );
+      expect(
+        fmt(goalEvaluationDay(monthly, dayjs("2026-11-02"), today, true)),
+      ).toBe("2026-11-02");
+      expect(fmt(goalEvaluationDay(timed, pastDay, today, true))).toBe(
+        "2026-11-18",
+      );
+    });
+
+    it("uses today when today is selected", () => {
+      expect(fmt(goalEvaluationDay(timed, today, today, true))).toBe(
+        "2026-11-25",
+      );
+    });
+
+    it("uses today for timed goals selected after the deadline", () => {
+      const ended: FlexGoal = { ...timed, endDate: "2026-11-20" };
+      expect(
+        fmt(goalEvaluationDay(ended, dayjs("2026-11-22"), today, true)),
+      ).toBe("2026-11-25");
+      expect(
+        fmt(goalEvaluationDay(ended, dayjs("2026-11-20"), today, true)),
+      ).toBe("2026-11-25");
+    });
   });
 });
 

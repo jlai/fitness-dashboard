@@ -86,6 +86,32 @@ export function getGoalPeriodRange(
   }
 }
 
+/**
+ * Day to evaluate a goal at when viewing `day` on the dashboard.
+ *
+ * By default, weekly and monthly goals show the status at the end of the
+ * period (or today, if it hasn't ended yet), and timed goals show their
+ * current status. With `pointInTime`, only progress up to `day` counts. Daily
+ * goals always use `day`.
+ */
+export function goalEvaluationDay(
+  goal: GoalSchedule,
+  day: Dayjs,
+  today: Dayjs,
+  pointInTime: boolean,
+): Dayjs {
+  if (goal.period === "daily") {
+    return day;
+  }
+
+  const { end } = getGoalPeriodRange(goal, day);
+  const current = end.isAfter(today, "day") ? today.startOf("day") : end;
+  if (!pointInTime || !day.isBefore(current, "day")) {
+    return goal.period === "timed" ? today.startOf("day") : current;
+  }
+  return day;
+}
+
 export function periodsForStat(stat: FlexGoalStat): readonly FlexGoalPeriod[] {
   return stat === "sleep-logs" ? ["weekly", "monthly"] : FLEX_GOAL_PERIODS;
 }
