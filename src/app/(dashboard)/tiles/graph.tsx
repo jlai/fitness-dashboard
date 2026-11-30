@@ -48,12 +48,14 @@ const graphPeriodOptions: GraphPeriodOption[] = [
 interface GraphTileSettings {
   chartResource: ChartResource;
   showGoals?: boolean;
+  autoSave?: boolean;
   period?: GraphPeriod;
 }
 
 const DEFAULT_SETTINGS: GraphTileSettings = {
   chartResource: "steps",
   showGoals: true,
+  autoSave: true,
   period: "7d",
 };
 
@@ -84,6 +86,27 @@ export function GraphSettingsMenuButton({
       chartResource: resource,
       period,
     });
+    close();
+  };
+
+  const autoSave = settings.autoSave !== false;
+
+  const changeResource = (newResource: ChartResource) => {
+    setResource(newResource);
+    if (autoSave) {
+      saveSettings({ ...settings, chartResource: newResource, period });
+    }
+  };
+
+  const changePeriod = (newPeriod: GraphPeriod) => {
+    setPeriod(newPeriod);
+    if (autoSave) {
+      saveSettings({ ...settings, chartResource: resource, period: newPeriod });
+    }
+  };
+
+  const toggleAutoSave = () => {
+    saveSettings({ ...settings, autoSave: !autoSave });
     close();
   };
 
@@ -127,7 +150,7 @@ export function GraphSettingsMenuButton({
           {graphPeriodOptions.map((option) => (
             <MenuItem
               key={option.value}
-              onClick={() => setPeriod(option.value)}
+              onClick={() => changePeriod(option.value)}
             >
               <ListItemIcon>
                 {period === option.value ? <Check /> : undefined}
@@ -136,6 +159,12 @@ export function GraphSettingsMenuButton({
             </MenuItem>
           ))}
         </NestedMenuItem>
+        <MenuItem onClick={toggleAutoSave}>
+          <ListItemIcon aria-checked={autoSave}>
+            {autoSave ? <Check /> : undefined}
+          </ListItemIcon>
+          <ListItemText>Auto-save changes</ListItemText>
+        </MenuItem>
         {canFitGoals && (
           <MenuItem onClick={toggleShowGoals}>
             <ListItemIcon aria-checked={!!settings.showGoals}>
@@ -152,7 +181,7 @@ export function GraphSettingsMenuButton({
             <MenuItem
               key={id}
               onClick={() => {
-                setResource(id);
+                changeResource(id);
                 close();
               }}
             >
