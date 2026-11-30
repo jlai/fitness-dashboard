@@ -16,6 +16,7 @@ import {
   PublicOutlined as LocaleIcon,
   RestaurantOutlined as NutritionIcon,
 } from "@mui/icons-material";
+import { Experiment as BetaIcon } from "@material-symbols-svg/react/icons/experiment";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import React from "react";
@@ -69,6 +70,12 @@ const BASE_NAV_ITEMS: ReadonlyArray<SettingsNavItem> = [
     label: "Advanced",
     icon: <AdvancedIcon />,
     match: (pathname: string) => pathname.startsWith("/settings/advanced"),
+  },
+  {
+    href: "/settings/beta",
+    label: "Beta features",
+    icon: <BetaIcon />,
+    match: (pathname: string) => pathname.startsWith("/settings/beta"),
   },
 ];
 
