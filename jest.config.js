@@ -4,6 +4,8 @@
  */
 
 const nextJest = require("next/jest");
+const cloudflareTests = "<rootDir>/src/__tests__/server/auth/cloudflare/";
+const runCloudflareTests = process.env.TEST_CLOUDFLARE === "1";
 
 /** @type {import('jest').Config} */
 const createJestConfig = nextJest({
@@ -13,7 +15,14 @@ const createJestConfig = nextJest({
 
 /** @type {import('jest').Config} */
 const config = {
-  testPathIgnorePatterns: ['/node_modules/', 'e2e', '/__tests__/helpers/'],
+  testPathIgnorePatterns: [
+    "/node_modules/",
+    "e2e",
+    "/__tests__/helpers/",
+    "/scripts/generate-wrangler-config\\.test\\.mjs$",
+    ...(runCloudflareTests ? [] : [cloudflareTests]),
+  ],
+  ...(runCloudflareTests && { roots: [cloudflareTests] }),
 
   // Automatically clear mock calls, instances, contexts and results before every test
   clearMocks: true,

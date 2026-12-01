@@ -77,19 +77,14 @@ jest.mock("@/components/login/google-sign-in-button", () => ({
   GoogleSignInButton: () => <div>Sign in with Google</div>,
 }));
 
-function renderPage() {
-  return render(
+async function renderPageAndLoadStorage() {
+  const page = render(
     <ConfirmProvider>
       <DeveloperSettingsPage />
     </ConfirmProvider>,
   );
-}
-
-async function renderPageAndLoadStorage() {
-  await act(async () => {
-    renderPage();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
+  await screen.findByText("No stored data for this key.");
+  return page;
 }
 
 describe("DeveloperSettingsPage", () => {
@@ -116,8 +111,8 @@ describe("DeveloperSettingsPage", () => {
     resetGoogleIdentityState();
   });
 
-  it("shows existing developer settings and a debug login form", () => {
-    renderPage();
+  it("shows existing developer settings and a debug login form", async () => {
+    await renderPageAndLoadStorage();
 
     expect(screen.getByText("Developer settings")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Refresh token" })).toBeTruthy();
@@ -142,10 +137,7 @@ describe("DeveloperSettingsPage", () => {
   });
 
   it("shows stored settings blobs in tabs for each settings key", async () => {
-    await act(async () => {
-      renderPage();
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
+    await renderPageAndLoadStorage();
 
     expect(await screen.findByRole("tab", { name: "dashboards" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "client-only-goals" })).toBeTruthy();
@@ -359,7 +351,7 @@ describe("DeveloperSettingsPage", () => {
   });
 
   it("creates a session and saves health/drive tokens on submit", async () => {
-    renderPage();
+    await renderPageAndLoadStorage();
 
     fireEvent.change(screen.getByRole("textbox", { name: "OpenID token" }), {
       target: { value: " openid-jwt " },
@@ -383,11 +375,11 @@ describe("DeveloperSettingsPage", () => {
     expect(restoreAccessToken).not.toHaveBeenCalled();
   });
 
-  it("fills the OpenID field from Sign In With Google without creating a session", () => {
+  it("fills the OpenID field from Sign In With Google without creating a session", async () => {
     const previousCallback = jest.fn();
     setGoogleIdTokenCallback(previousCallback);
 
-    const { unmount } = renderPage();
+    const { unmount } = await renderPageAndLoadStorage();
 
     act(() => {
       getGoogleIdTokenCallback()?.({

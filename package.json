@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "eslint .",
     "test": "jest",
+    "test:cloudflare": "npm run test:wrangler && cross-env TEST_CLOUDFLARE=1 jest --runInBand",
     "test:wrangler": "node --test scripts/generate-wrangler-config.test.mjs",
     "test:watch": "jest --watch",
     "copy:maplibre-worker": "node scripts/copy-maplibre-worker.mjs",
