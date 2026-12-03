@@ -30,7 +30,6 @@ import {
   getExerciseDurationMillis,
   getExerciseFromDataPoint,
 } from "@/api/exercise/helpers";
-import { MAPLIBRE_STYLE_URL } from "@/config";
 import { LOCATION_READONLY } from "@/config/google-health-scopes";
 import { HeaderBar } from "@/components/layout/rows";
 import { ParsedTcx, Trackpoint } from "@/api/exercise/tcx";
@@ -221,7 +220,7 @@ export function ActivityDetails({
 
       {parsedTcx && (
         <PanelGroup direction={panelDirection} className="h-full">
-          {MAPLIBRE_STYLE_URL && parsedTcx.geojson && (
+          {parsedTcx.geojson && (
             <>
               <Panel id="map" className="min-h-[20px]">
                 <div className="size-full">

@@ -25,7 +25,7 @@ import SafeAttributionControl from "@/components/map/attribution-control";
 import { mapStyleAtom } from "@/storage/settings";
 import { withBasePath } from "@/config";
 
-import { getMapStyle } from "./styles";
+import { getMapStyle, resolveMapStyleId } from "./styles";
 
 import "maplibre-gl/dist/maplibre-gl.css";
 
@@ -102,7 +102,8 @@ export default function ActivityMap({
     [splits, trackpoints],
   );
 
-  const [mapStyleId, setMapStyleId] = useAtom(mapStyleAtom);
+  const [storedMapStyleId, setMapStyleId] = useAtom(mapStyleAtom);
+  const mapStyleId = resolveMapStyleId(storedMapStyleId);
 
   if (!geojson) {
     return null;

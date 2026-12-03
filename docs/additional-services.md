@@ -8,7 +8,10 @@ endpoint, and the registration script.
 
 ## Maps
 
-For maps, we use [Protomaps](https://protomaps.com/) because:
+By default, maps use [OpenFreeMap](https://openfreemap.org/) (Positron for "Faded", Liberty for "Light", Dark for "Dark"), which needs no API key. Dark uses OpenFreeMap Dark.
+To use Protomaps styles as well, configure a style URL as described below.
+
+For optional additional styles, we use [Protomaps](https://protomaps.com/) because:
 
 - It can be used with third-party Javascript libraries like MapLibre GL,
   which can be bundled locally unlike many map services which require you
