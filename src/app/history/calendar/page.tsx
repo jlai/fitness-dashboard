@@ -288,7 +288,9 @@ function CalendarDay({
   hideOutsideMonth,
   view,
   loading,
+  isFirstCell,
 }: {
+  isFirstCell: boolean;
   day: Dayjs;
   month: Dayjs;
   events: CalendarEvent[];
@@ -349,7 +351,7 @@ function CalendarDay({
         backgroundImage:
           view === "month" && !inMonth
             ? () => {
-                const fill = alpha("#9c27b0", 0.015);
+                const fill = alpha("#9c27b0", 0.05);
                 return `linear-gradient(${fill}, ${fill})`;
               }
             : undefined,
@@ -373,7 +375,7 @@ function CalendarDay({
             bgcolor: today ? "primary.main" : undefined,
           }}
         >
-          {day.date() === 1 || !inMonth ? day.format("MMM D") : day.date()}
+          {isFirstCell || day.date() === 1 ? day.format("MMM D") : day.date()}
         </Typography>
         {loading ? (
           <CalendarDaySkeleton />
@@ -591,9 +593,10 @@ function HistoryCalendar({
           <TableBody>
             {Array.from({ length: days.length / 7 }, (_, week) => (
               <TableRow key={week}>
-                {days.slice(week * 7, week * 7 + 7).map((day) => (
+                {days.slice(week * 7, week * 7 + 7).map((day, index) => (
                   <CalendarDay
                     key={day.format("YYYY-MM-DD")}
+                    isFirstCell={week === 0 && index === 0}
                     day={day}
                     month={month}
                     events={eventsByDay.get(day.format("YYYY-MM-DD")) ?? []}
