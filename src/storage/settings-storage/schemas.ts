@@ -256,6 +256,7 @@ export const settingsPrefsSchema = z
     macroGoals: nutritionMacroGoalsSchema.optional(),
     calendarPage: z
       .object({
+        defaultView: z.enum(["day", "week", "month"]).optional(),
         showSleep: z.boolean().optional(),
         showActivities: z.boolean().optional(),
         stats: z

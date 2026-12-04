@@ -4,9 +4,9 @@ import { ButtonBase, IconButton, Menu, MenuItem } from "@mui/material";
 import { SettingsFill as SettingsIcon } from "@material-symbols-svg/react/icons/settings";
 import dayjs, { Dayjs } from "dayjs";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAtom } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import { bindDialog, usePopupState } from "material-ui-popup-state/hooks";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { Bedtime as BedtimeIcon } from "@material-symbols-svg/react/icons/bedtime";
 import { DirectionsRun } from "@material-symbols-svg/react/icons/directions-run";
 import {
@@ -21,6 +21,8 @@ import {
   TableCell,
   TableHead,
   TableRow,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from "@mui/material";
 
@@ -39,7 +41,10 @@ import {
   type ExerciseDataPoint,
 } from "@/api/exercise/helpers";
 import { RequireScopes } from "@/components/require-scopes";
-import { MonthNavigator } from "@/components/calendar/period-navigator";
+import {
+  MonthNavigator,
+  WeekNavigator,
+} from "@/components/calendar/period-navigator";
 import { HeaderBar } from "@/components/layout/rows";
 import { CALENDAR_STAT_LABELS } from "@/config/calendar-stats";
 import {
@@ -72,7 +77,7 @@ import {
   calendarSettingsWithDefaults,
 } from "./calendar-display-settings";
 
-import { calendarDayAtom } from "./day-navigation";
+import { calendarNavigationAtom } from "./day-navigation";
 import { CalendarDayView } from "./day-view";
 
 function SleepEntry({ entry }: { entry: SleepDataPoint }) {
@@ -207,12 +212,14 @@ function CalendarDay({
   events,
   stats,
   onOpenActivity,
+  minHeight,
 }: {
   day: Dayjs;
   month: Dayjs;
   events: CalendarEvent[];
   stats: CalendarStatValue[];
   onOpenActivity: (entry: ExerciseDataPoint) => void;
+  minHeight: number;
 }) {
   const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null);
   const inMonth = day.isSame(month, "month");
@@ -255,7 +262,7 @@ function CalendarDay({
         bgcolor: "background.paper",
       }}
     >
-      <Box sx={{ minHeight: 150 }}>
+      <Box sx={{ minHeight }}>
         <Typography
           component="time"
           dateTime={day.format("YYYY-MM-DD")}
@@ -358,9 +365,13 @@ function CalendarDay({
 function HistoryCalendar({
   month,
   setMonth,
+  view,
+  viewToggle,
 }: {
   month: Dayjs;
   setMonth: (month: Dayjs) => void;
+  view: "week" | "month";
+  viewToggle: ReactNode;
 }) {
   const queryClient = useQueryClient();
   const [activityLogId, setActivityLogId] = useState<string | null>(null);
@@ -369,7 +380,8 @@ function HistoryCalendar({
   const { stats } = calendarSettings;
   const [editingStats, setEditingStats] = useState(false);
   const [editingDisplaySettings, setEditingDisplaySettings] = useState(false);
-  const days = calendarDays(month);
+  const days = calendarDays(month, view);
+  const Navigator = view === "week" ? WeekNavigator : MonthNavigator;
   const start = days[0];
   const end = days[days.length - 1].add(1, "day");
   const {
@@ -406,6 +418,7 @@ function HistoryCalendar({
   return (
     <Box sx={{ pb: 2 }}>
       <HeaderBar justifyContent="space-between">
+        {viewToggle}
         <Stack direction="row" alignItems="center">
           <IconButton
             aria-label="Calendar settings"
@@ -418,11 +431,8 @@ function HistoryCalendar({
           </Button>
         </Stack>
         <Stack direction="row" alignItems="center" sx={{ ml: "auto" }}>
-          <Button onClick={() => setMonth(dayjs().startOf("month"))}>
-            Today
-          </Button>
-          <MonthNavigator
-            value={{ startDay: month, endDay: month.endOf("month") }}
+          <Navigator
+            value={{ startDay: month.startOf(view), endDay: month.endOf(view) }}
             onChange={(range) => setMonth(range.startDay)}
           />
         </Stack>
@@ -479,7 +489,11 @@ function HistoryCalendar({
       )}
       <Box sx={{ overflowX: "auto", mx: 2 }}>
         <Table
-          aria-label={DateFormats.formatMonth(month)}
+          aria-label={
+            view === "week"
+              ? `Week of ${DateFormats.formatWeek(start)}`
+              : DateFormats.formatMonth(month)
+          }
           aria-busy={loading}
           sx={{ tableLayout: "fixed", minWidth: 980 }}
         >
@@ -503,6 +517,7 @@ function HistoryCalendar({
                     events={eventsByDay.get(day.format("YYYY-MM-DD")) ?? []}
                     stats={statsByDay.get(day.format("YYYY-MM-DD")) ?? []}
                     onOpenActivity={openActivity}
+                    minHeight={view === "week" ? 400 : 150}
                   />
                 ))}
               </TableRow>
@@ -524,22 +539,47 @@ function HistoryCalendar({
 }
 
 function CalendarView() {
-  const [month, setMonth] = useState(() => dayjs().startOf("month"));
-  const [selectedDay, setSelectedDay] = useAtom(calendarDayAtom);
-  if (selectedDay) {
-    const day = dayjs(selectedDay);
+  const settings = calendarSettingsWithDefaults(useAtomValue(calendarPageAtom));
+  const [navigation, setNavigation] = useAtom(calendarNavigationAtom);
+  const date = navigation ? dayjs(navigation.date) : dayjs();
+  const view = navigation?.view ?? settings.defaultView;
+  const viewToggle = (
+    <ToggleButtonGroup
+      exclusive
+      size="small"
+      value={view}
+      aria-label="Calendar view"
+      onChange={(_, next: "day" | "week" | "month" | null) => {
+        if (!next) return;
+        setNavigation({ view: next, date: date.format("YYYY-MM-DD") });
+      }}
+    >
+      <ToggleButton value="day">Day</ToggleButton>
+      <ToggleButton value="week">Week</ToggleButton>
+      <ToggleButton value="month">Month</ToggleButton>
+    </ToggleButtonGroup>
+  );
+  if (view === "day") {
     return (
       <CalendarDayView
-        day={day}
-        onChange={(next) => setSelectedDay(next.format("YYYY-MM-DD"))}
-        onBack={() => {
-          setMonth(day.startOf("month"));
-          setSelectedDay(null);
-        }}
+        day={date}
+        onChange={(next) =>
+          setNavigation({ view, date: next.format("YYYY-MM-DD") })
+        }
+        viewToggle={viewToggle}
       />
     );
   }
-  return <HistoryCalendar month={month} setMonth={setMonth} />;
+  return (
+    <HistoryCalendar
+      month={date}
+      setMonth={(next) =>
+        setNavigation({ view, date: next.format("YYYY-MM-DD") })
+      }
+      view={view}
+      viewToggle={viewToggle}
+    />
+  );
 }
 
 export default function CalendarHistoryPage() {

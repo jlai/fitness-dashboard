@@ -131,6 +131,28 @@ describe("per-key stored schemas", () => {
     },
   );
 
+  it.each([
+    [undefined, true],
+    ["day", true],
+    ["week", true],
+    ["month", true],
+    ["year", false],
+  ])("validates calendar default view %s", (defaultView, valid) => {
+    const result = settingsStoredSchema.safeParse({
+      data: {
+        settings: { calendarPage: { stats: [], defaultView } },
+      },
+      version: 1,
+      updateTime: "2026-01-01T00:00:00.000Z",
+    });
+    expect(result.success).toBe(valid);
+    if (result.success && defaultView) {
+      expect(result.data.data.settings?.calendarPage?.defaultView).toBe(
+        defaultView,
+      );
+    }
+  });
+
   it("accepts food templates without a datapoint name", () => {
     const result = clientOnlyFoodsStoredSchema.safeParse({
       data: {

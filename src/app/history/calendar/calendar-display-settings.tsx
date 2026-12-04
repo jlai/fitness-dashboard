@@ -6,8 +6,10 @@ import {
   DialogContent,
   DialogTitle,
   FormControlLabel,
+  MenuItem,
   Stack,
   Switch,
+  TextField,
 } from "@mui/material";
 
 import {
@@ -49,6 +51,26 @@ export function CalendarDisplaySettings({
       <DialogTitle id={titleId}>Calendar settings</DialogTitle>
       <DialogContent>
         <Stack spacing={1} sx={{ pt: 1 }}>
+          <TextField
+            select
+            label="Default view"
+            value={draft.defaultView}
+            disabled={saving}
+            onChange={(event) => {
+              const defaultView = event.target.value;
+              if (
+                defaultView === "day" ||
+                defaultView === "week" ||
+                defaultView === "month"
+              ) {
+                setDraft((current) => ({ ...current, defaultView }));
+              }
+            }}
+          >
+            <MenuItem value="day">Day</MenuItem>
+            <MenuItem value="week">Week</MenuItem>
+            <MenuItem value="month">Month</MenuItem>
+          </TextField>
           <FormControlLabel
             label="Show sleep"
             control={

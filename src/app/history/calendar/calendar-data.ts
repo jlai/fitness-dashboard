@@ -25,9 +25,9 @@ export function calendarTime(civil?: CivilDateTime, physical?: string) {
   return dayjs(physical ?? "");
 }
 
-export function calendarDays(month: Dayjs) {
-  const first = month.startOf("month").startOf("week");
-  const last = month.endOf("month").endOf("week");
+export function calendarDays(date: Dayjs, view: "week" | "month" = "month") {
+  const first = date.startOf(view).startOf("week");
+  const last = date.endOf(view).endOf("week");
   return Array.from({ length: last.diff(first, "day") + 1 }, (_, i) =>
     first.add(i, "day"),
   );

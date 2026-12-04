@@ -1,6 +1,6 @@
-import { Box, Button, Paper, Stack, Typography } from "@mui/material";
+import { Box, Paper, Stack, Typography } from "@mui/material";
 import { Dayjs } from "dayjs";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { DayNavigator } from "@/components/calendar/period-navigator";
 import {
@@ -12,11 +12,11 @@ import { HeaderBar } from "@/components/layout/rows";
 export function CalendarDayView({
   day,
   onChange,
-  onBack,
+  viewToggle,
 }: {
   day: Dayjs;
   onChange: (day: Dayjs) => void;
-  onBack: () => void;
+  viewToggle: ReactNode;
 }) {
   const [interval, setInterval] = useState<"15min" | "hour">("hour");
   const [trim, setTrim] = useState(false);
@@ -24,7 +24,7 @@ export function CalendarDayView({
   return (
     <Box sx={{ pb: 2 }}>
       <HeaderBar justifyContent="space-between" flexWrap="wrap">
-        <Button onClick={onBack}>Back to calendar</Button>
+        {viewToggle}
         <DayNavigator
           value={{ startDay: day, endDay: day }}
           onChange={({ startDay }) => onChange(startDay)}
