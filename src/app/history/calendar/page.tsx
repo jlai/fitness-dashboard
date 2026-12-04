@@ -126,6 +126,23 @@ function SleepEntry({ entry }: { entry: SleepDataPoint }) {
   );
 }
 
+function ActivityEntryContent({ entry }: { entry: ExerciseDataPoint }) {
+  return (
+    <Box sx={{ whiteSpace: "normal" }}>
+      <Stack direction="row" spacing={0.5} alignItems="center">
+        <DirectionsRun fontSize="small" color="primary" />
+        <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
+          {getExerciseDisplayName(entry.exercise)}
+        </Typography>
+      </Stack>
+      <Typography variant="caption" color="text.secondary">
+        {DateFormats.TIME.format(activityStart(entry).toDate())} ·{" "}
+        {formatMinutes(getExerciseDurationMillis(entry.exercise) / 60000)}
+      </Typography>
+    </Box>
+  );
+}
+
 function ActivityEntry({
   entry,
   onClick,
@@ -140,16 +157,7 @@ function ActivityEntry({
         className="block w-full text-start"
         onClick={onClick}
       >
-        <Stack direction="row" spacing={0.5} alignItems="center">
-          <DirectionsRun fontSize="small" color="primary" />
-          <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
-            {getExerciseDisplayName(entry.exercise)}
-          </Typography>
-        </Stack>
-        <Typography variant="caption" color="text.secondary">
-          {DateFormats.TIME.format(activityStart(entry).toDate())} ·{" "}
-          {formatMinutes(getExerciseDurationMillis(entry.exercise) / 60000)}
-        </Typography>
+        <ActivityEntryContent entry={entry} />
       </button>
     </Box>
   );
@@ -278,19 +286,20 @@ function CalendarDay({
     );
   }
   const today = day.isSame(dayjs(), "day");
+  const activityLimit = view === "week" ? 4 : 2;
   const activityCount = events.filter(({ type }) => type === "activity").length;
   const activitiesToShow = events
     .filter(
       (event): event is Extract<CalendarEvent, { type: "activity" }> =>
         event.type === "activity",
     )
-    .slice(0, 2);
+    .slice(0, activityLimit);
   const hiddenActivities = events
     .filter(
       (event): event is Extract<CalendarEvent, { type: "activity" }> =>
         event.type === "activity",
     )
-    .slice(2);
+    .slice(activityLimit);
   let activitiesShown = 0;
   const visibleEvents: Array<
     CalendarEvent | { type: "overflow"; count: number }
@@ -300,10 +309,10 @@ function CalendarDay({
     activitiesShown += 1;
     return visible ? [event] : [];
   });
-  if (activityCount > 2) {
+  if (activityCount > activityLimit) {
     visibleEvents.push({
       type: "overflow",
-      count: activityCount - 2,
+      count: activityCount - activityLimit,
     });
   }
   return (
@@ -378,7 +387,7 @@ function CalendarDay({
                         onOpenActivity(entry);
                       }}
                     >
-                      {getExerciseDisplayName(entry.exercise)}
+                      <ActivityEntryContent entry={entry} />
                     </MenuItem>
                   ))}
                 </Menu>
