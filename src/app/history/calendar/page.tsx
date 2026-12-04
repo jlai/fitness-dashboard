@@ -39,9 +39,11 @@ import {
 import {
   getExerciseDataPointId,
   getExerciseDisplayName,
+  getExerciseDistanceKilometers,
   getExerciseDurationMillis,
   type ExerciseDataPoint,
 } from "@/api/exercise/helpers";
+import { useUnits } from "@/config/units";
 import { RequireScopes } from "@/components/require-scopes";
 import {
   MonthNavigator,
@@ -127,7 +129,13 @@ function SleepEntry({ entry }: { entry: SleepDataPoint }) {
   );
 }
 
+const DISTANCE_FORMAT = new Intl.NumberFormat(undefined, {
+  maximumFractionDigits: 2,
+});
+
 function ActivityEntryContent({ entry }: { entry: ExerciseDataPoint }) {
+  const units = useUnits();
+  const distance = getExerciseDistanceKilometers(entry.exercise);
   return (
     <Box sx={{ whiteSpace: "normal" }}>
       <Stack direction="row" spacing={0.5} alignItems="center">
@@ -138,7 +146,9 @@ function ActivityEntryContent({ entry }: { entry: ExerciseDataPoint }) {
       </Stack>
       <Typography variant="caption" color="text.secondary">
         {DateFormats.TIME.format(activityStart(entry).toDate())} ·{" "}
-        {formatMinutes(getExerciseDurationMillis(entry.exercise) / 60000)}
+        {distance !== undefined
+          ? `${DISTANCE_FORMAT.format(units.localizedKilometers(distance))} ${units.localizedKilometersName}`
+          : formatMinutes(getExerciseDurationMillis(entry.exercise) / 60000)}
       </Typography>
     </Box>
   );
