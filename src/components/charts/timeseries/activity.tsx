@@ -32,6 +32,12 @@ const CALORIES_BURNED_SERIES_CONFIGS = singleSeriesConfig({
   unit: "Cal",
 });
 
+const ACTIVE_CALORIES_BURNED_SERIES_CONFIGS = singleSeriesConfig({
+  label: "Active calories burned",
+  numberFormat: NumberFormats.FRACTION_DIGITS_0.format,
+  unit: "Cal",
+});
+
 export function StepsChart() {
   const { isIntraday } = useRangeInfo();
 
@@ -179,6 +185,13 @@ export function FloorsChart() {
 export function CaloriesBurnedChart() {
   const data = useTimeSeriesData("calories");
   const props = useAggregation(data, CALORIES_BURNED_SERIES_CONFIGS);
+
+  return <SimpleBarChart {...props} />;
+}
+
+export function ActiveCaloriesBurnedChart() {
+  const data = useTimeSeriesData("active-calories");
+  const props = useAggregation(data, ACTIVE_CALORIES_BURNED_SERIES_CONFIGS);
 
   return <SimpleBarChart {...props} />;
 }

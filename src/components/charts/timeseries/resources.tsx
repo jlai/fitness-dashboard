@@ -19,6 +19,7 @@ import {
 } from "./heart-rate";
 import { CalorieBalanceChart } from "./calorie-balance";
 import {
+  ActiveCaloriesBurnedChart,
   CaloriesBurnedChart,
   DistanceChart,
   FloorsChart,
@@ -53,6 +54,14 @@ export const CHART_RESOURCE_CONFIGS: Record<string, ChartResourceConfig> = {
     label: "Calories burned",
     component: CaloriesBurnedChart,
     ...pick(TIME_SERIES_CONFIGS.calories, ["maxDays", "requiredScopes"]),
+  },
+  "active-calories": {
+    label: "Active calories burned",
+    component: ActiveCaloriesBurnedChart,
+    ...pick(TIME_SERIES_CONFIGS["active-calories"], [
+      "maxDays",
+      "requiredScopes",
+    ]),
   },
   floors: {
     label: "Floors",
@@ -155,6 +164,7 @@ export const CHART_RESOURCE_MENU_ITEMS: Array<ChartResource | "-"> = [
   "steps",
   "distance",
   "calories",
+  "active-calories",
   "floors",
   "-",
   "sleep",
