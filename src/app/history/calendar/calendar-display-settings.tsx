@@ -1,4 +1,7 @@
 import { useId, useState } from "react";
+import { useAtomValue } from "jotai";
+import { FEATURE_CALENDAR_DAY_VIEW } from "@/config/feature-flags";
+import { featureFlagsAtom } from "@/storage/settings";
 import {
   Button,
   Dialog,
@@ -27,13 +30,20 @@ export function CalendarDisplaySettings({
   onClose: () => void;
 }) {
   const titleId = useId();
+  const dayViewEnabled = useAtomValue(featureFlagsAtom).includes(
+    FEATURE_CALENDAR_DAY_VIEW,
+  );
   const [draft, setDraft] = useState(settings);
   const [saving, setSaving] = useState(false);
+  const defaultView =
+    draft.defaultView === "day" && !dayViewEnabled
+      ? "month"
+      : draft.defaultView;
 
   async function save() {
     setSaving(true);
     try {
-      await onSave(draft);
+      await onSave({ ...draft, defaultView });
       onClose();
     } finally {
       setSaving(false);
@@ -54,7 +64,7 @@ export function CalendarDisplaySettings({
           <TextField
             select
             label="Default view"
-            value={draft.defaultView}
+            value={defaultView}
             disabled={saving}
             onChange={(event) => {
               const defaultView = event.target.value;
@@ -67,7 +77,7 @@ export function CalendarDisplaySettings({
               }
             }}
           >
-            <MenuItem value="day">Day</MenuItem>
+            {dayViewEnabled && <MenuItem value="day">Day</MenuItem>}
             <MenuItem value="week">Week</MenuItem>
             <MenuItem value="month">Month</MenuItem>
           </TextField>

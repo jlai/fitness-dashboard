@@ -6,6 +6,10 @@ import { atomEffect } from "jotai-effect";
 
 import { NutritionMacroGoals } from "@/api/nutrition";
 import {
+  DEFAULT_CALENDAR_PAGE_SETTINGS,
+  DEFAULT_CALENDAR_STATS,
+} from "@/config/calendar-stats";
+import {
   DistanceUnitSystem,
   SwimUnitSystem,
   TemperatureUnitSystem,
@@ -141,10 +145,8 @@ export const weightUnitAtom =
 export const featureFlagsAtom = createSettingsFieldAtom("featureFlags", []);
 
 export const calendarPageAtom = createSettingsFieldAtom("calendarPage", {
-  defaultView: "month",
-  stats: [],
-  showSleep: true,
-  showActivities: true,
+  ...DEFAULT_CALENDAR_PAGE_SETTINGS,
+  stats: DEFAULT_CALENDAR_STATS,
 });
 
 export const waterUnitAtom =

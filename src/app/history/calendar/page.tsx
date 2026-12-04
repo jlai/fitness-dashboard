@@ -53,7 +53,8 @@ import {
 } from "@/config/google-health-scopes";
 import { DateFormats } from "@/utils/date-formats";
 import { formatMinutes } from "@/utils/duration-formats";
-import { calendarPageAtom } from "@/storage/settings";
+import { calendarPageAtom, featureFlagsAtom } from "@/storage/settings";
+import { FEATURE_CALENDAR_DAY_VIEW } from "@/config/feature-flags";
 import { ResponsiveDialog } from "@/components/dialogs/responsive-dialog";
 import { DeleteSleepLogButton } from "@/components/sleep/delete-sleep-log-button";
 
@@ -206,6 +207,47 @@ function DayStats({ stats }: { stats: CalendarStatValue[] }) {
   );
 }
 
+function CalendarDayStats({
+  day,
+  stats,
+}: {
+  day: Dayjs;
+  stats: CalendarStatValue[];
+}) {
+  const dayViewEnabled = useAtomValue(featureFlagsAtom).includes(
+    FEATURE_CALENDAR_DAY_VIEW,
+  );
+  if (!dayViewEnabled) {
+    return (
+      <Box sx={{ userSelect: "none", py: 0.5 }}>
+        <DayStats stats={stats} />
+      </Box>
+    );
+  }
+  return (
+    <ButtonBase
+      component="a"
+      href={`#day=${day.format("YYYY-MM-DD")}`}
+      aria-label={`View stats for ${day.format("MMMM D, YYYY")}`}
+      sx={{
+        display: "block",
+        width: "100%",
+        textAlign: "start",
+        userSelect: "none",
+        borderRadius: 1,
+        py: 0.5,
+        "&:hover": { bgcolor: "action.hover" },
+        "&.Mui-focusVisible": {
+          outline: "2px solid",
+          outlineColor: "primary.main",
+        },
+      }}
+    >
+      <DayStats stats={stats} />
+    </ButtonBase>
+  );
+}
+
 function CalendarDay({
   day,
   month,
@@ -282,28 +324,7 @@ function CalendarDay({
         >
           {day.date() === 1 || !inMonth ? day.format("MMM D") : day.date()}
         </Typography>
-        {stats.length > 0 && (
-          <ButtonBase
-            component="a"
-            href={`#day=${day.format("YYYY-MM-DD")}`}
-            aria-label={`View stats for ${day.format("MMMM D, YYYY")}`}
-            sx={{
-              display: "block",
-              width: "100%",
-              textAlign: "start",
-              userSelect: "none",
-              borderRadius: 1,
-              py: 0.5,
-              "&:hover": { bgcolor: "action.hover" },
-              "&.Mui-focusVisible": {
-                outline: "2px solid",
-                outlineColor: "primary.main",
-              },
-            }}
-          >
-            <DayStats stats={stats} />
-          </ButtonBase>
-        )}
+        {stats.length > 0 && <CalendarDayStats day={day} stats={stats} />}
         {stats.length > 0 && events.length > 0 && <Divider sx={{ my: 1 }} />}
         <Stack
           component="ul"
@@ -539,10 +560,15 @@ function HistoryCalendar({
 }
 
 function CalendarView() {
+  const dayViewEnabled = useAtomValue(featureFlagsAtom).includes(
+    FEATURE_CALENDAR_DAY_VIEW,
+  );
   const settings = calendarSettingsWithDefaults(useAtomValue(calendarPageAtom));
   const [navigation, setNavigation] = useAtom(calendarNavigationAtom);
   const date = navigation ? dayjs(navigation.date) : dayjs();
-  const view = navigation?.view ?? settings.defaultView;
+  const requestedView = navigation?.view ?? settings.defaultView;
+  const view =
+    requestedView === "day" && !dayViewEnabled ? "month" : requestedView;
   const viewToggle = (
     <ToggleButtonGroup
       exclusive
@@ -554,7 +580,7 @@ function CalendarView() {
         setNavigation({ view: next, date: date.format("YYYY-MM-DD") });
       }}
     >
-      <ToggleButton value="day">Day</ToggleButton>
+      {dayViewEnabled && <ToggleButton value="day">Day</ToggleButton>}
       <ToggleButton value="week">Week</ToggleButton>
       <ToggleButton value="month">Month</ToggleButton>
     </ToggleButtonGroup>

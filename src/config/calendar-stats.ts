@@ -55,4 +55,6 @@ export type CalendarStat = {
   secondaryDisplay: keyof typeof CALENDAR_STAT_SECONDARY_LABELS;
 };
 
-export const DEFAULT_CALENDAR_STATS: CalendarStat[] = [];
+export const DEFAULT_CALENDAR_STATS: CalendarStat[] = [
+  { dataType: "steps", secondaryDisplay: "goal" },
+];
