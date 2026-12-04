@@ -2,7 +2,7 @@ import type { DailyRollupDataType } from "@/api/datapoints";
 import type { GoalMetric } from "@/storage/goals";
 
 export const DEFAULT_CALENDAR_PAGE_SETTINGS = {
-  defaultView: "month" as "day" | "week" | "month",
+  defaultView: "week" as "day" | "week" | "month",
   showSleep: true,
   showActivities: true,
   showOutsideMonth: true,
