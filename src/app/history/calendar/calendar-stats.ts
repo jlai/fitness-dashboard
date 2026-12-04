@@ -3,11 +3,20 @@ import { useQueries } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 
 import {
-  ActiveMinutesRollupByActivityLevelActivityLevel as ActivityLevel,
   type DailyRollupDataPoint,
   type RollupDataPoint,
 } from "@generated/orval/fetch/google-health-api/models";
-import { buildDailyRollupQuery, buildRollupQuery } from "@/api/datapoints";
+import {
+  DAILY_ROLLUP_PROPERTIES,
+  buildDailyRollupQuery,
+  buildRollupQuery,
+} from "@/api/datapoints";
+import {
+  TIME_SERIES_CONFIGS,
+  type TimeSeriesResource,
+  type ActiveMinutesTimeSeriesValue,
+  type ActiveZoneMinutesTimeSeriesValue,
+} from "@/api/times-series";
 import { formatAsDate } from "@/api/datetime";
 import { kilometersFromDistanceGoal, useUnits } from "@/config/units";
 import { clientOnlyGoalsAtom } from "@/storage/goals";
@@ -34,54 +43,41 @@ const formatDistance = new Intl.NumberFormat(undefined, {
   maximumFractionDigits: 2,
 });
 
-function dayTotal(type: CalendarStatDataType, point: DailyRollupDataPoint) {
-  switch (type) {
-    case "steps":
-      return point.steps?.countSum;
-    case "floors":
-      return point.floors?.countSum;
-    case "distance":
-      return point.distance?.millimetersSum;
-    case "total-calories":
-      return point.totalCalories?.kcalSum;
-    case "active-energy-burned":
-      return point.activeEnergyBurned?.kcalSum;
-    case "active-minutes":
-      return point.activeMinutes?.activeMinutesRollupByActivityLevel?.reduce(
-        (sum, level) =>
-          level.activityLevel === ActivityLevel.MODERATE ||
-          level.activityLevel === ActivityLevel.VIGOROUS
-            ? sum + Number(level.activeMinutesSum ?? 0)
-            : sum,
-        0,
-      );
-    case "active-zone-minutes": {
-      const value = point.activeZoneMinutes;
-      if (!value) return undefined;
-      return (
-        Number(value.sumInFatBurnHeartZone ?? 0) +
-        Number(value.sumInCardioHeartZone ?? 0) +
-        Number(value.sumInPeakHeartZone ?? 0)
-      );
-    }
-  }
+// Keep persisted calendar data types compatible with the timeseries resource names.
+const STAT_RESOURCES = {
+  steps: "steps",
+  distance: "distance",
+  floors: "floors",
+  "total-calories": "calories",
+  "active-energy-burned": "active-calories",
+  "active-minutes": "active-minutes",
+  "active-zone-minutes": "active-zone-minutes",
+} as const satisfies Record<CalendarStatDataType, TimeSeriesResource>;
+
+function statTotal(
+  type: CalendarStatDataType,
+  point: DailyRollupDataPoint | RollupDataPoint,
+) {
+  if (!point[DAILY_ROLLUP_PROPERTIES[type]]) return undefined;
+  const value = TIME_SERIES_CONFIGS[STAT_RESOURCES[type]].mapValue(
+    point as never,
+  );
+  if (type === "active-minutes")
+    return (value as ActiveMinutesTimeSeriesValue).activeMinutes;
+  if (type === "active-zone-minutes")
+    return (value as ActiveZoneMinutesTimeSeriesValue).activeZoneMinutes;
+  return Number(value);
 }
 
 function hourlyTotalsByDay(
-  dataType: "steps" | "distance" | "floors",
+  dataType: CalendarStatDataType,
   points: RollupDataPoint[],
 ) {
   const byDay = new Map<string, number[]>();
   for (const point of points) {
     if (!point.startTime) continue;
     const time = dayjs(point.startTime);
-    const rawTotal =
-      dataType === "steps"
-        ? point.steps?.countSum
-        : dataType === "distance"
-          ? point.distance?.millimetersSum
-          : point.floors?.countSum;
-    const total = Number(rawTotal);
+    const total = Number(statTotal(dataType, point) ?? NaN);
     if (!time.isValid() || !Number.isFinite(total)) continue;
 
     const midnight = time.startOf("day");
@@ -116,7 +112,7 @@ export function useCalendarStats(
       const kilometers = kilometersFromDistanceGoal(goal.value, goal.unit);
       goals.set(dataType, {
         text: formatKilometers(kilometers),
-        value: kilometers * 1_000_000,
+        value: kilometers,
       });
     } else {
       goals.set(dataType as CalendarStatDataType, {
@@ -164,14 +160,14 @@ export function useCalendarStats(
     const goal = secondaryDisplay === "goal" ? goals.get(dataType) : undefined;
     for (const point of data?.rollupDataPoints ?? []) {
       const date = point.civilStartTime?.date;
-      const total = Number(dayTotal(dataType, point) ?? NaN);
+      const total = Number(statTotal(dataType, point) ?? NaN);
       if (!date?.year || !date.month || !date.day || !Number.isFinite(total))
         continue;
 
       const key = `${date.year}-${String(date.month).padStart(2, "0")}-${String(date.day).padStart(2, "0")}`;
       const text =
         dataType === "distance"
-          ? formatKilometers(total / 1_000_000)
+          ? formatKilometers(total)
           : formatInteger.format(total);
       const values = byDay.get(key) ?? [];
       values.push({

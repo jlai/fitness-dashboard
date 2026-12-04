@@ -45,9 +45,12 @@ export const CALENDAR_STAT_GOAL_METRICS: Partial<
 
 export function supportsCalendarSpark(
   dataType: CalendarStatDataType,
-): dataType is "steps" | "distance" | "floors" {
+): dataType is "steps" | "distance" | "floors" | "active-energy-burned" {
   return (
-    dataType === "steps" || dataType === "distance" || dataType === "floors"
+    dataType === "steps" ||
+    dataType === "distance" ||
+    dataType === "floors" ||
+    dataType === "active-energy-burned"
   );
 }
 

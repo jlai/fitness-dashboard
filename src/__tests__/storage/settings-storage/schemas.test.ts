@@ -111,10 +111,11 @@ describe("per-key stored schemas", () => {
   it.each([
     ["steps", "spark", true],
     ["distance", "spark", true],
-    ["floors", "spark", false],
+    ["floors", "spark", true],
     ["distance", "goal", true],
     ["active-energy-burned", "goal", false],
     ["active-energy-burned", "none", true],
+    ["active-energy-burned", "spark", true],
   ])(
     "validates calendar stat %s with secondary display %s",
     (dataType, secondaryDisplay, valid) => {
