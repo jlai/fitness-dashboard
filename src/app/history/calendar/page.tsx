@@ -1,6 +1,6 @@
 "use client";
 
-import { IconButton, Menu, MenuItem } from "@mui/material";
+import { ButtonBase, IconButton, Menu, MenuItem } from "@mui/material";
 import { SettingsFill as SettingsIcon } from "@material-symbols-svg/react/icons/settings";
 import dayjs, { Dayjs } from "dayjs";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -71,6 +71,9 @@ import {
   CalendarDisplaySettings,
   calendarSettingsWithDefaults,
 } from "./calendar-display-settings";
+
+import { calendarDayAtom } from "./day-navigation";
+import { CalendarDayView } from "./day-view";
 
 function SleepEntry({ entry }: { entry: SleepDataPoint }) {
   const popup = usePopupState({
@@ -272,7 +275,28 @@ function CalendarDay({
         >
           {day.date() === 1 || !inMonth ? day.format("MMM D") : day.date()}
         </Typography>
-        {stats.length > 0 && <DayStats stats={stats} />}
+        {stats.length > 0 && (
+          <ButtonBase
+            component="a"
+            href={`#day=${day.format("YYYY-MM-DD")}`}
+            aria-label={`View stats for ${day.format("MMMM D, YYYY")}`}
+            sx={{
+              display: "block",
+              width: "100%",
+              textAlign: "start",
+              userSelect: "none",
+              borderRadius: 1,
+              py: 0.5,
+              "&:hover": { bgcolor: "action.hover" },
+              "&.Mui-focusVisible": {
+                outline: "2px solid",
+                outlineColor: "primary.main",
+              },
+            }}
+          >
+            <DayStats stats={stats} />
+          </ButtonBase>
+        )}
         {stats.length > 0 && events.length > 0 && <Divider sx={{ my: 1 }} />}
         <Stack
           component="ul"
@@ -331,8 +355,13 @@ function CalendarDay({
   );
 }
 
-function HistoryCalendar() {
-  const [month, setMonth] = useState(() => dayjs().startOf("month"));
+function HistoryCalendar({
+  month,
+  setMonth,
+}: {
+  month: Dayjs;
+  setMonth: (month: Dayjs) => void;
+}) {
   const queryClient = useQueryClient();
   const [activityLogId, setActivityLogId] = useState<string | null>(null);
   const [storedCalendarSettings, setCalendarPage] = useAtom(calendarPageAtom);
@@ -494,10 +523,29 @@ function HistoryCalendar() {
   );
 }
 
+function CalendarView() {
+  const [month, setMonth] = useState(() => dayjs().startOf("month"));
+  const [selectedDay, setSelectedDay] = useAtom(calendarDayAtom);
+  if (selectedDay) {
+    const day = dayjs(selectedDay);
+    return (
+      <CalendarDayView
+        day={day}
+        onChange={(next) => setSelectedDay(next.format("YYYY-MM-DD"))}
+        onBack={() => {
+          setMonth(day.startOf("month"));
+          setSelectedDay(null);
+        }}
+      />
+    );
+  }
+  return <HistoryCalendar month={month} setMonth={setMonth} />;
+}
+
 export default function CalendarHistoryPage() {
   return (
     <RequireScopes scopes={[SLEEP_READONLY, ACTIVITY_AND_FITNESS_READONLY]}>
-      <HistoryCalendar />
+      <CalendarView />
     </RequireScopes>
   );
 }

@@ -1,3 +1,4 @@
+import { DistanceIntradayChart } from "@/components/charts/activity-intraday";
 import {
   DialogActions,
   DialogContent,
@@ -6,26 +7,11 @@ import {
   Tab,
   Typography,
 } from "@mui/material";
-import {
-  BarPlot,
-  ChartsAxisHighlight,
-  ChartsGrid,
-  ChartsTooltip,
-  ChartsXAxis,
-  ChartsYAxis,
-  ResponsiveChartContainer,
-} from "@mui/x-charts";
 import { TabContext, TabList, TabPanel } from "@mui/lab";
-import { Suspense, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { Suspense } from "react";
 import { useAtomValue } from "jotai";
 import { sumBy } from "es-toolkit";
 
-import { buildActivityIntradayQuery } from "@/api/intraday";
-import { physicalRangeForLocalDay } from "@/api/datetime";
-import { DateFormats } from "@/utils/date-formats";
-import { FRACTION_DIGITS_2 } from "@/utils/number-formats";
-import { aggregateByHour } from "@/components/charts/timeseries/aggregation";
 import { kilometersFromDistanceGoal, useUnits } from "@/config/units";
 import { FormRows } from "@/components/forms/form-row";
 import { getGoalsAtom } from "@/storage/goals";
@@ -130,66 +116,7 @@ function Overview() {
 
 function DistanceIntraday() {
   const day = useSelectedDay();
-  const { start: startTime, end: endTime } = physicalRangeForLocalDay(day);
-
-  const { localizedKilometers, localizedKilometersName } = useUnits();
-
-  const { data } = useQuery(
-    buildActivityIntradayQuery("distance", "15min", startTime, endTime),
-  );
-
-  const processedData = useMemo(
-    () =>
-      data
-        ? aggregateByHour(data).map((entry) => ({
-            ...entry,
-            localizedValue: localizedKilometers(entry.value),
-          }))
-        : data,
-    [data, localizedKilometers],
-  );
-
-  return (
-    <div>
-      <ResponsiveChartContainer
-        height={300}
-        dataset={processedData ?? []}
-        xAxis={[
-          {
-            dataKey: "dateTime",
-            scaleType: "band",
-            valueFormatter: DateFormats.formatTime,
-          },
-        ]}
-        yAxis={[
-          {
-            label: localizedKilometersName,
-            valueFormatter: (value) => FRACTION_DIGITS_2.format(value),
-          },
-        ]}
-        series={[
-          {
-            type: "bar",
-            dataKey: "localizedValue",
-            label: "Distance",
-            valueFormatter: (value) =>
-              value || value === 0
-                ? `${FRACTION_DIGITS_2.format(
-                    value,
-                  )} ${localizedKilometersName}`
-                : "",
-          },
-        ]}
-      >
-        <ChartsGrid horizontal />
-        <BarPlot />
-        <ChartsXAxis />
-        <ChartsYAxis />
-        <ChartsTooltip />
-        <ChartsAxisHighlight />
-      </ResponsiveChartContainer>
-    </div>
-  );
+  return <DistanceIntradayChart day={day} />;
 }
 
 function Settings() {

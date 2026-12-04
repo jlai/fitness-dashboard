@@ -1,26 +1,17 @@
+import { StepsIntradayChart } from "@/components/charts/activity-intraday";
 import {
-  Checkbox,
   DialogActions,
   DialogContent,
   DialogTitle,
-  FormControlLabel,
   Stack,
   Tab,
   Typography,
 } from "@mui/material";
-import { BarChart } from "@mui/x-charts";
 import { TabContext, TabList, TabPanel } from "@mui/lab";
-import { Suspense, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { Suspense } from "react";
 import { useAtomValue } from "jotai";
-import { dropWhile, sumBy } from "es-toolkit";
+import { sumBy } from "es-toolkit";
 
-import { buildActivityIntradayQuery } from "@/api/intraday";
-import { physicalRangeForLocalDay } from "@/api/datetime";
-import { DateFormats } from "@/utils/date-formats";
-import { NumberFormats } from "@/utils/number-formats";
-import { aggregateByHour } from "@/components/charts/timeseries/aggregation";
-import { HeaderBar } from "@/components/layout/rows";
 import { FormRows } from "@/components/forms/form-row";
 import { getGoalsAtom } from "@/storage/goals";
 
@@ -34,7 +25,6 @@ import {
   useDayAndWeekSummary,
   WeeklyGoalSummary,
 } from "./goals";
-import { IntradayIntervalSelect } from "./aggregation";
 
 interface StepsTileSettings {
   defaultTab: string;
@@ -105,7 +95,6 @@ function Overview() {
 
 function StepsIntraday() {
   const day = useSelectedDay();
-  const { start: startTime, end: endTime } = physicalRangeForLocalDay(day);
   const [interval, setInterval] = useTileSetting<StepsTileSettings, "interval">(
     "interval",
     "hour",
@@ -115,67 +104,14 @@ function StepsIntraday() {
     false,
   );
 
-  const { data } = useQuery(
-    buildActivityIntradayQuery("steps", "15min", startTime, endTime),
-  );
-
-  const processedData = useMemo(() => {
-    let processed = data;
-
-    if (!data) {
-      return data;
-    }
-
-    if (interval === "hour") {
-      processed = aggregateByHour(data);
-    }
-
-    if (trim) {
-      processed = processed && dropWhile(processed, (data) => !data.value);
-    }
-
-    return processed;
-  }, [data, interval, trim]);
-
   return (
-    <>
-      <HeaderBar justifyContent="end">
-        <FormControlLabel
-          control={
-            <Checkbox
-              checked={trim}
-              onChange={(event, checked) => setTrim(checked)}
-            />
-          }
-          label="Skip start of day"
-        />
-        <IntradayIntervalSelect value={interval} onChange={setInterval} />
-      </HeaderBar>
-      <BarChart
-        grid={{ horizontal: true }}
-        height={300}
-        loading={!data}
-        dataset={processedData ?? []}
-        xAxis={[
-          {
-            dataKey: "dateTime",
-            scaleType: "band",
-            valueFormatter: DateFormats.formatTime,
-          },
-        ]}
-        yAxis={[{ label: "Steps" }]}
-        series={[
-          {
-            dataKey: "value",
-            label: "Steps",
-            valueFormatter: (value) =>
-              value || value === 0
-                ? NumberFormats.FRACTION_DIGITS_0.format(value)
-                : "",
-          },
-        ]}
-      />
-    </>
+    <StepsIntradayChart
+      day={day}
+      interval={interval}
+      setInterval={setInterval}
+      trim={trim}
+      setTrim={setTrim}
+    />
   );
 }
 
