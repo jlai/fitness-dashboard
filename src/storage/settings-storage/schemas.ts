@@ -5,6 +5,14 @@ import "@/config/zod";
 
 import type { FoodTemplate } from "@/api/nutrition/food-templates";
 import type { NutritionMacroGoals } from "@/api/nutrition/types";
+import {
+  CALENDAR_STAT_LABELS,
+  CALENDAR_STAT_GOAL_METRICS,
+  MAX_CALENDAR_STATS,
+  supportsCalendarSpark,
+  type CalendarStatDataType,
+  type CalendarPageSettings,
+} from "@/config/calendar-stats";
 import type {
   DistanceUnitSystem,
   SwimUnitSystem,
@@ -202,6 +210,7 @@ export type SettingsPrefs = {
   foodLogTotalsPosition?: "top" | "bottom" | "both";
   foodLogGoalsPosition?: "hidden" | "top" | "bottom" | "both";
   macroGoals?: NutritionMacroGoals;
+  calendarPage?: CalendarPageSettings;
   showNutritionLabel?: boolean;
   useNutritionGoalsForLabel?: boolean;
   foodLogShowCopyIndividualButton?: boolean;
@@ -245,6 +254,36 @@ export const settingsPrefsSchema = z
       .enum(["hidden", "top", "bottom", "both"])
       .optional(),
     macroGoals: nutritionMacroGoalsSchema.optional(),
+    calendarPage: z
+      .object({
+        showSleep: z.boolean().optional(),
+        showActivities: z.boolean().optional(),
+        stats: z
+          .array(
+            z
+              .object({
+                dataType: z.enum(
+                  Object.keys(CALENDAR_STAT_LABELS) as CalendarStatDataType[],
+                ),
+                secondaryDisplay: z.enum(["none", "goal", "spark"]),
+              })
+              .refine(({ dataType, secondaryDisplay }) => {
+                if (secondaryDisplay === "goal")
+                  return CALENDAR_STAT_GOAL_METRICS[dataType] !== undefined;
+                if (secondaryDisplay === "spark")
+                  return supportsCalendarSpark(dataType);
+                return true;
+              }),
+          )
+          .max(MAX_CALENDAR_STATS)
+          .refine(
+            (stats) =>
+              new Set(stats.map(({ dataType }) => dataType)).size ===
+              stats.length,
+          ),
+      })
+      .passthrough()
+      .optional(),
     showNutritionLabel: z.boolean().optional(),
     useNutritionGoalsForLabel: z.boolean().optional(),
     foodLogShowCopyIndividualButton: z.boolean().optional(),

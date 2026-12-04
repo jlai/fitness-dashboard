@@ -108,6 +108,29 @@ describe("per-key stored schemas", () => {
     ).toBe(true);
   });
 
+  it.each([
+    ["steps", "spark", true],
+    ["distance", "spark", true],
+    ["floors", "spark", false],
+    ["distance", "goal", true],
+    ["active-energy-burned", "goal", false],
+    ["active-energy-burned", "none", true],
+  ])(
+    "validates calendar stat %s with secondary display %s",
+    (dataType, secondaryDisplay, valid) => {
+      const result = settingsStoredSchema.safeParse({
+        data: {
+          settings: {
+            calendarPage: { stats: [{ dataType, secondaryDisplay }] },
+          },
+        },
+        version: 1,
+        updateTime: "2026-01-01T00:00:00.000Z",
+      });
+      expect(result.success).toBe(valid);
+    },
+  );
+
   it("accepts food templates without a datapoint name", () => {
     const result = clientOnlyFoodsStoredSchema.safeParse({
       data: {

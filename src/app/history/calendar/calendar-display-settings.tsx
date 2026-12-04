@@ -1,0 +1,94 @@
+import { useId, useState } from "react";
+import {
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  FormControlLabel,
+  Stack,
+  Switch,
+} from "@mui/material";
+
+import {
+  DEFAULT_CALENDAR_PAGE_SETTINGS,
+  type CalendarPageSettings,
+} from "@/config/calendar-stats";
+
+export function CalendarDisplaySettings({
+  settings,
+  onSave,
+  onClose,
+}: {
+  settings: CalendarPageSettings;
+  onSave: (settings: CalendarPageSettings) => Promise<void>;
+  onClose: () => void;
+}) {
+  const titleId = useId();
+  const [draft, setDraft] = useState(settings);
+  const [saving, setSaving] = useState(false);
+
+  async function save() {
+    setSaving(true);
+    try {
+      await onSave(draft);
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog
+      open
+      fullWidth
+      maxWidth="xs"
+      onClose={saving ? undefined : onClose}
+      aria-labelledby={titleId}
+    >
+      <DialogTitle id={titleId}>Calendar settings</DialogTitle>
+      <DialogContent>
+        <Stack spacing={1} sx={{ pt: 1 }}>
+          <FormControlLabel
+            label="Show sleep"
+            control={
+              <Switch
+                checked={draft.showSleep}
+                disabled={saving}
+                onChange={(_, showSleep) =>
+                  setDraft((current) => ({ ...current, showSleep }))
+                }
+              />
+            }
+          />
+          <FormControlLabel
+            label="Show activities"
+            control={
+              <Switch
+                checked={draft.showActivities}
+                disabled={saving}
+                onChange={(_, showActivities) =>
+                  setDraft((current) => ({ ...current, showActivities }))
+                }
+              />
+            }
+          />
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button disabled={saving} onClick={onClose}>
+          Cancel
+        </Button>
+        <Button loading={saving} onClick={() => void save()}>
+          Save
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+export function calendarSettingsWithDefaults(
+  settings: Partial<CalendarPageSettings> & Pick<CalendarPageSettings, "stats">,
+): CalendarPageSettings {
+  return { ...DEFAULT_CALENDAR_PAGE_SETTINGS, ...settings };
+}

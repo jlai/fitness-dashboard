@@ -2,12 +2,11 @@
 
 import { Box, Paper, Tab, Tabs } from "@mui/material";
 import Link from "next/link";
-import {
-  DirectionsRun as ActivitesIcon,
-  SingleBed as SleepIcon,
-  BarChart as GraphsIcon,
-  MonitorWeightOutlined as WeightIcon,
-} from "@mui/icons-material";
+import { DirectionsRun as ActivitiesIcon } from "@material-symbols-svg/react/icons/directions-run";
+import { SingleBed as SleepIcon } from "@material-symbols-svg/react/icons/single-bed";
+import { BarChart as GraphsIcon } from "@material-symbols-svg/react/icons/bar-chart";
+import { MonitorWeight as WeightIcon } from "@material-symbols-svg/react/icons/monitor-weight";
+import { CalendarMonth as CalendarIcon } from "@material-symbols-svg/react/icons/calendar-month";
 import { usePathname } from "next/navigation";
 
 import RequireLogin from "@/components/require-login";
@@ -34,10 +33,18 @@ export default function HistoryLayout({
             />
             <Tab
               component={Link}
+              href="/history/calendar"
+              value="calendar"
+              label="Calendar"
+              icon={<CalendarIcon />}
+              iconPosition="start"
+            />
+            <Tab
+              component={Link}
               href="/history/activities"
               value="activities"
               label="Activities"
-              icon={<ActivitesIcon />}
+              icon={<ActivitiesIcon />}
               iconPosition="start"
             />
             <Tab

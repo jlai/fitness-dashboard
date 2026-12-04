@@ -140,6 +140,12 @@ export const weightUnitAtom =
 
 export const featureFlagsAtom = createSettingsFieldAtom("featureFlags", []);
 
+export const calendarPageAtom = createSettingsFieldAtom("calendarPage", {
+  stats: [],
+  showSleep: true,
+  showActivities: true,
+});
+
 export const waterUnitAtom =
   createOptionalSettingsFieldAtom<WaterUnitSystem>("waterUnit");
 
