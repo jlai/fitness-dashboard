@@ -1,6 +1,7 @@
 "use client";
 
 import { ButtonBase, IconButton, Menu, MenuItem } from "@mui/material";
+import { alpha } from "@mui/material/styles";
 import { SettingsFill as SettingsIcon } from "@material-symbols-svg/react/icons/settings";
 import dayjs, { Dayjs } from "dayjs";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -255,6 +256,8 @@ function CalendarDay({
   stats,
   onOpenActivity,
   minHeight,
+  hideOutsideMonth,
+  view,
 }: {
   day: Dayjs;
   month: Dayjs;
@@ -262,9 +265,18 @@ function CalendarDay({
   stats: CalendarStatValue[];
   onOpenActivity: (entry: ExerciseDataPoint) => void;
   minHeight: number;
+  hideOutsideMonth: boolean;
+  view: "week" | "month";
 }) {
   const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null);
   const inMonth = day.isSame(month, "month");
+  if (view === "month" && !inMonth && hideOutsideMonth) {
+    return (
+      <TableCell
+        sx={{ border: 1, borderColor: "divider", bgcolor: "background.paper" }}
+      />
+    );
+  }
   const today = day.isSame(dayjs(), "day");
   const activityCount = events.filter(({ type }) => type === "activity").length;
   const activitiesToShow = events
@@ -302,6 +314,13 @@ function CalendarDay({
         border: 1,
         borderColor: "divider",
         bgcolor: "background.paper",
+        backgroundImage:
+          view === "month" && !inMonth
+            ? () => {
+                const fill = alpha("#9c27b0", 0.015);
+                return `linear-gradient(${fill}, ${fill})`;
+              }
+            : undefined,
       }}
     >
       <Box sx={{ minHeight }}>
@@ -316,7 +335,7 @@ function CalendarDay({
             borderRadius: 1,
             color: today
               ? "primary.contrastText"
-              : inMonth
+              : view === "week" || inMonth
                 ? "text.primary"
                 : "text.secondary",
             bgcolor: today ? "primary.main" : undefined,
@@ -539,6 +558,8 @@ function HistoryCalendar({
                     stats={statsByDay.get(day.format("YYYY-MM-DD")) ?? []}
                     onOpenActivity={openActivity}
                     minHeight={view === "week" ? 400 : 150}
+                    view={view}
+                    hideOutsideMonth={!calendarSettings.showOutsideMonth}
                   />
                 ))}
               </TableRow>

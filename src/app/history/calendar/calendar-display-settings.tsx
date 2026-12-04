@@ -82,6 +82,18 @@ export function CalendarDisplaySettings({
             <MenuItem value="month">Month</MenuItem>
           </TextField>
           <FormControlLabel
+            label="Show days outside the current month"
+            control={
+              <Switch
+                checked={draft.showOutsideMonth}
+                disabled={saving}
+                onChange={(_, showOutsideMonth) =>
+                  setDraft((current) => ({ ...current, showOutsideMonth }))
+                }
+              />
+            }
+          />
+          <FormControlLabel
             label="Show sleep"
             control={
               <Switch

@@ -5,6 +5,7 @@ export const DEFAULT_CALENDAR_PAGE_SETTINGS = {
   defaultView: "month" as "day" | "week" | "month",
   showSleep: true,
   showActivities: true,
+  showOutsideMonth: true,
 };
 
 export type CalendarPageSettings = typeof DEFAULT_CALENDAR_PAGE_SETTINGS & {

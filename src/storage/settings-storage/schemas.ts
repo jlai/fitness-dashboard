@@ -259,6 +259,7 @@ export const settingsPrefsSchema = z
         defaultView: z.enum(["day", "week", "month"]).optional(),
         showSleep: z.boolean().optional(),
         showActivities: z.boolean().optional(),
+        showOutsideMonth: z.boolean().optional(),
         stats: z
           .array(
             z
