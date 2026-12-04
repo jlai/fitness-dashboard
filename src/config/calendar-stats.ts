@@ -61,4 +61,5 @@ export type CalendarStat = {
 
 export const DEFAULT_CALENDAR_STATS: CalendarStat[] = [
   { dataType: "steps", secondaryDisplay: "goal" },
+  { dataType: "active-energy-burned", secondaryDisplay: "spark" },
 ];
