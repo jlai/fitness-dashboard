@@ -16,6 +16,7 @@ import {
   Button,
   Divider,
   LinearProgress,
+  Skeleton,
   Stack,
   Table,
   TableBody,
@@ -257,6 +258,16 @@ function CalendarDayStats({
   );
 }
 
+function CalendarDaySkeleton() {
+  return (
+    <Stack spacing={1} sx={{ px: 1 }} aria-hidden="true">
+      <Skeleton variant="text" width="80%" />
+      <Skeleton variant="text" width="60%" />
+      <Skeleton variant="rounded" height={48} />
+    </Stack>
+  );
+}
+
 function CalendarDay({
   day,
   month,
@@ -266,6 +277,7 @@ function CalendarDay({
   minHeight,
   hideOutsideMonth,
   view,
+  loading,
 }: {
   day: Dayjs;
   month: Dayjs;
@@ -275,6 +287,7 @@ function CalendarDay({
   minHeight: number;
   hideOutsideMonth: boolean;
   view: "week" | "month";
+  loading: boolean;
 }) {
   const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null);
   const inMonth = day.isSame(month, "month");
@@ -352,60 +365,68 @@ function CalendarDay({
         >
           {day.date() === 1 || !inMonth ? day.format("MMM D") : day.date()}
         </Typography>
-        {stats.length > 0 && <CalendarDayStats day={day} stats={stats} />}
-        {stats.length > 0 && events.length > 0 && <Divider sx={{ my: 1 }} />}
-        <Stack
-          component="ul"
-          spacing={0.75}
-          sx={{ p: 0, m: 0, listStyle: "none" }}
-        >
-          {visibleEvents.map((event) =>
-            event.type === "overflow" ? (
-              <Box
-                key="activity-overflow"
-                component="li"
-                sx={{ p: 1, borderRadius: 1, bgcolor: "action.hover" }}
-              >
-                <button
-                  type="button"
-                  onClick={(clickEvent) =>
-                    setMoreAnchor(clickEvent.currentTarget)
-                  }
-                >
-                  {event.count} more …
-                </button>
-                <Menu
-                  anchorEl={moreAnchor}
-                  open={Boolean(moreAnchor)}
-                  onClose={() => setMoreAnchor(null)}
-                >
-                  {hiddenActivities.map(({ entry }) => (
-                    <MenuItem
-                      key={getExerciseDataPointId(entry)}
-                      onClick={() => {
-                        setMoreAnchor(null);
-                        onOpenActivity(entry);
-                      }}
+        {loading ? (
+          <CalendarDaySkeleton />
+        ) : (
+          <>
+            {stats.length > 0 && <CalendarDayStats day={day} stats={stats} />}
+            {stats.length > 0 && events.length > 0 && (
+              <Divider sx={{ my: 1 }} />
+            )}
+            <Stack
+              component="ul"
+              spacing={0.75}
+              sx={{ p: 0, m: 0, listStyle: "none" }}
+            >
+              {visibleEvents.map((event) =>
+                event.type === "overflow" ? (
+                  <Box
+                    key="activity-overflow"
+                    component="li"
+                    sx={{ p: 1, borderRadius: 1, bgcolor: "action.hover" }}
+                  >
+                    <button
+                      type="button"
+                      onClick={(clickEvent) =>
+                        setMoreAnchor(clickEvent.currentTarget)
+                      }
                     >
-                      <ActivityEntryContent entry={entry} />
-                    </MenuItem>
-                  ))}
-                </Menu>
-              </Box>
-            ) : event.type === "sleep" ? (
-              <SleepEntry
-                key={`sleep-${getSleepDataPointId(event.entry)}`}
-                entry={event.entry}
-              />
-            ) : (
-              <ActivityEntry
-                key={`activity-${getExerciseDataPointId(event.entry)}`}
-                entry={event.entry}
-                onClick={() => onOpenActivity(event.entry)}
-              />
-            ),
-          )}
-        </Stack>
+                      {event.count} more …
+                    </button>
+                    <Menu
+                      anchorEl={moreAnchor}
+                      open={Boolean(moreAnchor)}
+                      onClose={() => setMoreAnchor(null)}
+                    >
+                      {hiddenActivities.map(({ entry }) => (
+                        <MenuItem
+                          key={getExerciseDataPointId(entry)}
+                          onClick={() => {
+                            setMoreAnchor(null);
+                            onOpenActivity(entry);
+                          }}
+                        >
+                          <ActivityEntryContent entry={entry} />
+                        </MenuItem>
+                      ))}
+                    </Menu>
+                  </Box>
+                ) : event.type === "sleep" ? (
+                  <SleepEntry
+                    key={`sleep-${getSleepDataPointId(event.entry)}`}
+                    entry={event.entry}
+                  />
+                ) : (
+                  <ActivityEntry
+                    key={`activity-${getExerciseDataPointId(event.entry)}`}
+                    entry={event.entry}
+                    onClick={() => onOpenActivity(event.entry)}
+                  />
+                ),
+              )}
+            </Stack>
+          </>
+        )}
       </Box>
     </TableCell>
   );
@@ -503,7 +524,9 @@ function HistoryCalendar({
           onClose={() => setEditingDisplaySettings(false)}
         />
       )}
-      {loading && <LinearProgress aria-label="Loading calendar" />}
+      <Box sx={{ height: 4 }}>
+        {loading && <LinearProgress aria-label="Loading calendar" />}
+      </Box>
       {calendarSettings.showSleep && sleeps.isError && (
         <Alert
           severity="error"
@@ -568,6 +591,7 @@ function HistoryCalendar({
                     onOpenActivity={openActivity}
                     minHeight={view === "week" ? 400 : 150}
                     view={view}
+                    loading={loading}
                     hideOutsideMonth={!calendarSettings.showOutsideMonth}
                   />
                 ))}
