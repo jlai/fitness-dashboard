@@ -201,6 +201,9 @@ export const nutritionMacroGoalsSchema = z.object({
 }) as z.ZodType<NutritionMacroGoals>;
 
 export type SettingsPrefs = {
+  sleepDetails?: {
+    hideDetailedGraphs?: boolean;
+  };
   featureFlags?: string[];
   weightUnit?: WeightUnitSystem;
   waterUnit?: WaterUnitSystem;
@@ -243,6 +246,11 @@ export type SettingsPrefs = {
 
 export const settingsPrefsSchema = z
   .object({
+    sleepDetails: z
+      .object({
+        hideDetailedGraphs: z.boolean().optional(),
+      })
+      .optional(),
     featureFlags: z.array(z.string()).optional(),
     weightUnit: z.string().optional(),
     waterUnit: z.string().optional(),

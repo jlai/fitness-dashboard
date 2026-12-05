@@ -26,6 +26,8 @@ import { formatSeconds } from "@/utils/duration-formats";
 import { DateFormats } from "@/utils/date-formats";
 
 import { LEVEL_COLORS, LEVEL_NAMES } from "./levels";
+import { SleepMetricPanel } from "./sleep-metric-panel";
+import type { SleepMetricSeries } from "./sleep-metrics";
 
 const levelIndex: Record<string, number> = {
   wake: 1,
@@ -41,6 +43,7 @@ const levelIndex: Record<string, number> = {
 interface HypnogramProps {
   sleep: Sleep;
   height: number | string;
+  metrics?: SleepMetricSeries[];
 }
 
 interface SleepLevelPlotProps {
@@ -238,7 +241,11 @@ function SleepSegmentTooltipContent({
   );
 }
 
-export function Hypnogram({ sleep, height: containerHeight }: HypnogramProps) {
+export function Hypnogram({
+  sleep,
+  height: containerHeight,
+  metrics = [],
+}: HypnogramProps) {
   const { parentRef, width, height } = useParentSize();
   const {
     showTooltip,
@@ -296,54 +303,75 @@ export function Hypnogram({ sleep, height: containerHeight }: HypnogramProps) {
 
   return (
     <div
-      ref={parentRef}
-      className="relative"
-      style={{ height: containerHeight }}
+      style={{
+        background: "linear-gradient(#3b6978, #204051)",
+        borderRadius: 14,
+        overflow: "hidden",
+      }}
     >
-      {width > 0 && height > xAxisHeight && (
-        <svg ref={containerRef} width={width} height={height}>
-          <rect
-            x={0}
-            y={0}
-            width={width}
-            height={height}
-            fill="url(#area-background-gradient)"
-            rx={14}
-          />
-          <LinearGradient
-            id="area-background-gradient"
-            from="#3b6978"
-            to="#204051"
-          />
-          <SleepLevelPlot
-            data={data}
-            shortData={shortData}
+      <div
+        ref={parentRef}
+        className="relative"
+        style={{ height: containerHeight }}
+      >
+        {width > 0 && height > xAxisHeight && (
+          <svg ref={containerRef} width={width} height={height}>
+            <rect
+              x={0}
+              y={0}
+              width={width}
+              height={height}
+              fill="url(#area-background-gradient)"
+              rx={14}
+            />
+            <LinearGradient
+              id="area-background-gradient"
+              from="#3b6978"
+              to="#204051"
+            />
+            <SleepLevelPlot
+              data={data}
+              shortData={shortData}
+              sleep={sleep}
+              xScale={xScale}
+              yScale={yScale}
+              height={plotHeight}
+              onMouseOver={handleMouseOver}
+              onMouseOut={hideTooltip}
+            />
+            <HypnogramAxes
+              xScale={xScale}
+              yScale={yScale}
+              width={width}
+              height={height}
+              yAxisWidth={yAxisWidth}
+              xAxisHeight={xAxisHeight}
+            />
+          </svg>
+        )}
+        {tooltipOpen && tooltipData && (
+          <TooltipInPortal
+            top={tooltipTop}
+            left={tooltipLeft}
+            className="min-w-max z-[1500]"
+          >
+            <SleepSegmentTooltipContent
+              sleep={sleep}
+              tooltipData={tooltipData}
+            />
+          </TooltipInPortal>
+        )}
+      </div>
+      {width > 0 &&
+        metrics.map((series) => (
+          <SleepMetricPanel
+            key={series.key}
+            series={series}
             sleep={sleep}
             xScale={xScale}
-            yScale={yScale}
-            height={plotHeight}
-            onMouseOver={handleMouseOver}
-            onMouseOut={hideTooltip}
-          />
-          <HypnogramAxes
-            xScale={xScale}
-            yScale={yScale}
             width={width}
-            height={height}
-            yAxisWidth={yAxisWidth}
-            xAxisHeight={xAxisHeight}
           />
-        </svg>
-      )}
-      {tooltipOpen && tooltipData && (
-        <TooltipInPortal
-          top={tooltipTop}
-          left={tooltipLeft}
-          className="min-w-max z-[1500]"
-        >
-          <SleepSegmentTooltipContent sleep={sleep} tooltipData={tooltipData} />
-        </TooltipInPortal>
-      )}
+        ))}
     </div>
   );
 }

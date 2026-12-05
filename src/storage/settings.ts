@@ -144,6 +144,10 @@ export const weightUnitAtom =
 
 export const featureFlagsAtom = createSettingsFieldAtom("featureFlags", []);
 
+export const sleepDetailsAtom = createSettingsFieldAtom("sleepDetails", {
+  hideDetailedGraphs: false,
+});
+
 export const calendarPageAtom = createSettingsFieldAtom("calendarPage", {
   ...DEFAULT_CALENDAR_PAGE_SETTINGS,
   stats: DEFAULT_CALENDAR_STATS,

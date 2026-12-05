@@ -79,6 +79,17 @@ export function stageDurationSeconds(stage: SleepStage) {
   return dayjs(stage.endTime).diff(dayjs(stage.startTime), "second");
 }
 
+export function getSleepStageAt(sleep: Sleep, time: number) {
+  const containsTime = (stage: SleepStage) =>
+    Date.parse(stage.startTime ?? "") <= time &&
+    time < Date.parse(stage.endTime ?? "");
+
+  return (
+    sleep.shortAwakenings?.find(containsTime) ??
+    sleep.stages?.find(containsTime)
+  );
+}
+
 export function stageLevelKey(
   type: SleepStageType | StageSummaryType | undefined,
   sleep: Sleep,

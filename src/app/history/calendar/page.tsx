@@ -1,5 +1,7 @@
 "use client";
 
+import { SleepDetailsSettings } from "@/components/sleep/sleep-details-settings";
+
 import { ButtonBase, IconButton, Menu, MenuItem } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import { SettingsFill as SettingsIcon } from "@material-symbols-svg/react/icons/settings";
@@ -116,7 +118,13 @@ function SleepEntry({ entry }: { entry: SleepDataPoint }) {
             {...bindDialog(popup)}
             title={`Sleep ending ${DateFormats.formatShortDateTime(end)}`}
             titleActions={
-              <DeleteSleepLogButton dataPoint={entry} onDeleted={popup.close} />
+              <>
+                <DeleteSleepLogButton
+                  dataPoint={entry}
+                  onDeleted={popup.close}
+                />
+                <SleepDetailsSettings />
+              </>
             }
             fullWidth
             fullScreenPreferenceId="sleep"

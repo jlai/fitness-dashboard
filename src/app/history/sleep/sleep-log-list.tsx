@@ -1,3 +1,4 @@
+import { SleepDetailsSettings } from "@/components/sleep/sleep-details-settings";
 import { TableCell, TableRow } from "@mui/material";
 import dayjs, { Dayjs } from "dayjs";
 import {
@@ -98,10 +99,13 @@ function SleepLogRow({ logEntry: dataPoint }: { logEntry: SleepDataPoint }) {
               dayjs(endTime),
             )}`}
             titleActions={
-              <DeleteSleepLogButton
-                dataPoint={dataPoint}
-                onDeleted={popupState.close}
-              />
+              <>
+                <DeleteSleepLogButton
+                  dataPoint={dataPoint}
+                  onDeleted={popupState.close}
+                />
+                <SleepDetailsSettings />
+              </>
             }
             fullWidth
             fullScreenPreferenceId="sleep"
