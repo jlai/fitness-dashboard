@@ -36,9 +36,11 @@ test.each(["heartRate", "heartRateVariability", "oxygenSaturation"] as const)(
       };
     });
     expect(toSleepMetricPoints(key, samples, sleepStart, end)).toEqual([
-      { time: sleepStart, value: 65 },
+      { time: sleepStart, value: 60 },
+      { time: Date.parse("2026-12-02T00:02:30Z"), value: 60 },
+      { time: Date.parse("2026-12-02T00:04:59Z"), value: 70 },
       { time: Date.parse("2026-12-02T00:05:00Z"), value: 80 },
-      { time: Date.parse("2026-12-02T00:15:00Z"), value: 90 },
+      { time: Date.parse("2026-12-02T00:16:00Z"), value: 90 },
     ]);
   },
 );

@@ -39,7 +39,10 @@ export function SleepDetailsSettings() {
               <Checkbox
                 checked={settings.hideDetailedGraphs ?? false}
                 onChange={(_, checked) =>
-                  void setSettings({ hideDetailedGraphs: checked })
+                  void setSettings((previous) => ({
+                    ...previous,
+                    hideDetailedGraphs: checked,
+                  }))
                 }
               />
             }

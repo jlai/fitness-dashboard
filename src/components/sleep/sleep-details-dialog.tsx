@@ -34,8 +34,8 @@ export default function SleepDetailsDialogContent({
   const startDay = dayjs(getSleepStartTime(sleep));
   const endDay = dayjs(getSleepEndTime(sleep));
   const hasLevels = hasStageData(sleep);
-  const metrics = useSleepMetrics(sleep);
   const { hideDetailedGraphs } = useAtomValue(sleepDetailsAtom);
+  const metrics = useSleepMetrics(sleep);
   const visibleSeries = hideDetailedGraphs ? [] : metrics.series;
 
   if (metrics.loading) {

@@ -140,15 +140,6 @@ export function SleepMetricPanel({
             stroke="#8ee3ef"
             strokeWidth={1.5}
           />
-          {series.points.map((point) => (
-            <circle
-              key={point.time}
-              cx={xScale(point.time)}
-              cy={yScale(point.value)}
-              r={series.points.length === 1 ? 3 : 2}
-              fill="#8ee3ef"
-            />
-          ))}
           {hoveredPoint && (
             <circle
               ref={setHighlight}

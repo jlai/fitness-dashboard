@@ -6,7 +6,7 @@ import { SleepStageType } from "@generated/orval/fetch/google-health-api/models"
 import { SleepMetricPanel } from "@/components/sleep/sleep-metric-panel";
 import { DateFormats } from "@/utils/date-formats";
 
-test("breaks the line only when consecutive points are more than 15 minutes apart", () => {
+test("breaks the line only at gaps longer than 15 minutes", () => {
   const start = Date.parse("2026-12-02T00:00:00Z");
   const points = [0, 15, 35, 40].map((minutes) => ({
     time: start + minutes * 60_000,
@@ -14,7 +14,12 @@ test("breaks the line only when consecutive points are more than 15 minutes apar
   }));
   render(
     <SleepMetricPanel
-      series={{ key: "heartRate", label: "Heart rate", unit: "bpm", points }}
+      series={{
+        key: "heartRate",
+        label: "Heart rate",
+        unit: "bpm",
+        points,
+      }}
       sleep={{}}
       xScale={scaleTime({
         domain: [points[0].time, points[3].time],
@@ -28,7 +33,7 @@ test("breaks the line only when consecutive points are more than 15 minutes apar
   const plot = screen.getByRole("img", { name: "Heart rate during sleep" });
   const path = plot.querySelector(".visx-linepath")?.getAttribute("d");
   expect(path?.match(/[ML]/g)).toEqual(["M", "L", "M", "L"]);
-  expect(plot.querySelectorAll("circle")).toHaveLength(4);
+  expect(plot.querySelectorAll("circle")).toHaveLength(0);
 });
 
 test("shows the nearest point and its sleep stage without measuring a detached tooltip anchor", async () => {

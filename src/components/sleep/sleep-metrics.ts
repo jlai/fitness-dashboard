@@ -1,6 +1,5 @@
 import dayjs from "dayjs";
 import { useQueries } from "@tanstack/react-query";
-import { groupBy, meanBy } from "es-toolkit";
 
 import type {
   DataPoint,
@@ -8,8 +7,6 @@ import type {
 } from "@generated/orval/fetch/google-health-api/models";
 import { buildDatapointsQuery } from "@/api/datapoints";
 import { getSleepStartTime, getSleepEndTime } from "@/api/sleep/helpers";
-
-const FIVE_MINUTES_MS = 5 * 60 * 1000;
 
 export interface SleepMetricPoint {
   time: number;
@@ -63,17 +60,7 @@ export function toSleepMetricPoints(
       : [];
   });
 
-  // Bucket by physical time so a repeated local hour stays distinct.
-  const buckets = groupBy(
-    samples,
-    ({ time }) => Math.floor(time / FIVE_MINUTES_MS) * FIVE_MINUTES_MS,
-  );
-  return Object.entries(buckets)
-    .map(([time, bucket]) => ({
-      time: Math.max(start, Number(time)),
-      value: meanBy(bucket, (point) => point.value),
-    }))
-    .sort((a, b) => a.time - b.time);
+  return samples.sort((a, b) => a.time - b.time);
 }
 
 export function useSleepMetrics(sleep: Sleep) {
