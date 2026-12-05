@@ -188,6 +188,20 @@ export default function AboutPage() {
             </div>
           </AccordionDetails>
         </Accordion>
+        <Accordion>
+          <AccordionSummary expandIcon={<ArrowDropDown />}>
+            I&apos;m unable to see MyFitnessPal food logs and activities
+          </AccordionSummary>
+          <AccordionDetails>
+            <div className="space-y-2">
+              <p>
+                According to Google, certain partner apps do not allow Google
+                Health to make data synced from their apps available to other
+                3rd party apps.
+              </p>
+            </div>
+          </AccordionDetails>
+        </Accordion>
       </section>
     </Container>
   );
