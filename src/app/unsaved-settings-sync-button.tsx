@@ -7,6 +7,7 @@ import { useCallback } from "react";
 
 import {
   useDriveAccessTokenAvailable,
+  useDriveAccessTokenPending,
   useDriveAuthEnabled,
   useLoggedIn,
 } from "@/api/auth";
@@ -22,6 +23,7 @@ export default function UnsavedSettingsSyncButton() {
   const loggedIn = useLoggedIn();
   const driveEnabled = useDriveAuthEnabled();
   const driveAccessTokenAvailable = useDriveAccessTokenAvailable();
+  const driveAccessTokenPending = useDriveAccessTokenPending();
   const needsReauthorization = driveEnabled && !driveAccessTokenAvailable;
   const hasMemorySettings = useHasMemorySettingsStored();
   const confirm = useConfirm();
@@ -51,6 +53,7 @@ export default function UnsavedSettingsSyncButton() {
 
   if (
     !loggedIn ||
+    driveAccessTokenPending ||
     (!needsReauthorization && (driveEnabled || !hasMemorySettings))
   ) {
     return null;

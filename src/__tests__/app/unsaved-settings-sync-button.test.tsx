@@ -9,12 +9,14 @@ import {
 
 const useLoggedIn = jest.fn(() => true);
 const useDriveAccessTokenAvailable = jest.fn(() => true);
+const useDriveAccessTokenPending = jest.fn(() => false);
 const useDriveAuthEnabled = jest.fn(() => false);
 const enableGoogleDriveSettings = jest.fn(async () => undefined);
 
 jest.mock("@/api/auth", () => ({
   useLoggedIn: () => useLoggedIn(),
   useDriveAccessTokenAvailable: () => useDriveAccessTokenAvailable(),
+  useDriveAccessTokenPending: () => useDriveAccessTokenPending(),
   useDriveAuthEnabled: () => useDriveAuthEnabled(),
 }));
 
@@ -42,6 +44,7 @@ describe("UnsavedSettingsSyncButton", () => {
     resetSettingsStorageSingletonsForTests();
     useLoggedIn.mockReturnValue(true);
     useDriveAccessTokenAvailable.mockReturnValue(true);
+    useDriveAccessTokenPending.mockReturnValue(false);
     useDriveAuthEnabled.mockReturnValue(false);
     enableGoogleDriveSettings.mockClear();
   });
@@ -68,10 +71,21 @@ describe("UnsavedSettingsSyncButton", () => {
     ).toBeNull();
   });
 
-  it("prompts to re-authorize when a stored Drive token has no access token", async () => {
+  it("waits for refresh to finish before offering re-authorization", async () => {
     useDriveAuthEnabled.mockReturnValue(true);
     useDriveAccessTokenAvailable.mockReturnValue(false);
+    useDriveAccessTokenPending.mockReturnValue(true);
     const { rerender } = renderButton();
+
+    expect(
+      screen.queryByRole("button", { name: "Sync settings to Google Drive" }),
+    ).toBeNull();
+    useDriveAccessTokenPending.mockReturnValue(false);
+    rerender(
+      <ConfirmProvider>
+        <UnsavedSettingsSyncButton />
+      </ConfirmProvider>,
+    );
 
     await act(async () => {
       screen

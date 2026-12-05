@@ -57,6 +57,13 @@ interface CachedAccessToken {
 let currentHealthAccessToken: CachedAccessToken | null = null;
 let currentDriveAccessToken: CachedAccessToken | null = null;
 const driveAccessTokenAvailableAtom = atom(false);
+const driveTokenRefreshCountAtom = atom(0);
+const driveTokenRestorationPendingAtom = atom(true);
+const driveTokenPendingAtom = atom(
+  (get) =>
+    get(driveTokenRestorationPendingAtom) ||
+    get(driveTokenRefreshCountAtom) > 0,
+);
 
 function setDriveAccessToken(token: CachedAccessToken | null) {
   currentDriveAccessToken = token;
@@ -67,6 +74,10 @@ function setDriveAccessToken(token: CachedAccessToken | null) {
 export function useDriveAccessTokenAvailable() {
   return useAtomValue(driveAccessTokenAvailableAtom);
 }
+export function useDriveAccessTokenPending() {
+  return useAtomValue(driveTokenPendingAtom);
+}
+
 let sessionClaims: SessionClaims | null = null;
 let encryptedHealthRefreshToken: string | null = null;
 let encryptedDriveRefreshToken: string | null = null;
@@ -573,29 +584,39 @@ async function requestAccessToken() {
   return payload.accessToken;
 }
 
-async function requestDriveAccessToken() {
-  const generation = driveAuthGeneration;
-  const encryptedDriveToken = getEncryptedDriveTokenFromStorage();
+async function requestDriveAccessToken({ force = false } = {}) {
+  const store = getDefaultStore();
+  store.set(driveTokenRefreshCountAtom, (count) => count + 1);
+  try {
+    if (force) {
+      setDriveAccessToken(null);
+    }
 
-  if (!encryptedDriveToken) {
-    throw new Error("no encrypted drive token available");
+    const generation = driveAuthGeneration;
+    const encryptedDriveToken = getEncryptedDriveTokenFromStorage();
+
+    if (!encryptedDriveToken) {
+      throw new Error("no encrypted drive token available");
+    }
+
+    const payload = await postSessionJson(DRIVE_ACCESS_PATH, {
+      encryptedDriveToken,
+    });
+
+    if (generation !== driveAuthGeneration) {
+      throw new Error("drive authorization was cleared");
+    }
+
+    applyDriveTokenResponse(payload, generation);
+
+    if (!payload.accessToken) {
+      throw new Error("no drive access token returned");
+    }
+
+    return payload.accessToken;
+  } finally {
+    store.set(driveTokenRefreshCountAtom, (count) => count - 1);
   }
-
-  const payload = await postSessionJson(DRIVE_ACCESS_PATH, {
-    encryptedDriveToken,
-  });
-
-  if (generation !== driveAuthGeneration) {
-    throw new Error("drive authorization was cleared");
-  }
-
-  applyDriveTokenResponse(payload, generation);
-
-  if (!payload.accessToken) {
-    throw new Error("no drive access token returned");
-  }
-
-  return payload.accessToken;
 }
 
 export async function logout() {
@@ -828,8 +849,7 @@ export async function forceTokenRefresh() {
 
 /** Always exchange the stored encrypted drive refresh token for a new access token. */
 export async function forceDriveTokenRefresh() {
-  setDriveAccessToken(null);
-  return requestDriveAccessToken();
+  return requestDriveAccessToken({ force: true });
 }
 
 export const authSessionAtom = atom<AuthSession>(getAuthSession());
@@ -862,12 +882,17 @@ async function restoreSessionFromCookie() {
 /** Watch for localStorage and in-memory auth changes. */
 export const syncAuthTokenEffect = atomEffect((get, set) => {
   void (async () => {
-    set(authTokenRestorationPendingAtom, hasPersistedEncryptedHealthToken());
-    await restoreSessionFromCookie();
-    set(sessionRestorationPendingAtom, false);
-    await restoreAccessToken();
-    set(authTokenRestorationPendingAtom, false);
-    await restoreDriveAccessToken();
+    set(driveTokenRestorationPendingAtom, true);
+    try {
+      set(authTokenRestorationPendingAtom, hasPersistedEncryptedHealthToken());
+      await restoreSessionFromCookie();
+      set(sessionRestorationPendingAtom, false);
+      await restoreAccessToken();
+      set(authTokenRestorationPendingAtom, false);
+      await restoreDriveAccessToken();
+    } finally {
+      set(driveTokenRestorationPendingAtom, false);
+    }
   })();
 
   const storageListener = (event: StorageEvent) => {
