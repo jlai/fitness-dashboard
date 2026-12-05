@@ -33,6 +33,14 @@ export async function POST(request: Request) {
     const { status, payload } = await refreshAccessToken(verified.refreshToken);
 
     if (status !== 200 || payload.error || !payload.access_token) {
+      if (process.env.NODE_ENV === "development") {
+        // Log only Google's error fields, never the token response itself.
+        console.error("Google Health token refresh failed", {
+          status,
+          error: payload.error,
+          errorDescription: payload.error_description,
+        });
+      }
       throw new GoogleTokenEndpointError(
         "token_refresh_failed",
         "refresh token exchange failed",

@@ -8,11 +8,13 @@ import {
 } from "@/storage/settings-storage";
 
 const useLoggedIn = jest.fn(() => true);
+const useDriveAccessTokenAvailable = jest.fn(() => true);
 const useDriveAuthEnabled = jest.fn(() => false);
 const enableGoogleDriveSettings = jest.fn(async () => undefined);
 
 jest.mock("@/api/auth", () => ({
   useLoggedIn: () => useLoggedIn(),
+  useDriveAccessTokenAvailable: () => useDriveAccessTokenAvailable(),
   useDriveAuthEnabled: () => useDriveAuthEnabled(),
 }));
 
@@ -39,6 +41,7 @@ describe("UnsavedSettingsSyncButton", () => {
   beforeEach(() => {
     resetSettingsStorageSingletonsForTests();
     useLoggedIn.mockReturnValue(true);
+    useDriveAccessTokenAvailable.mockReturnValue(true);
     useDriveAuthEnabled.mockReturnValue(false);
     enableGoogleDriveSettings.mockClear();
   });
@@ -60,6 +63,35 @@ describe("UnsavedSettingsSyncButton", () => {
 
     renderButton();
 
+    expect(
+      screen.queryByRole("button", { name: "Sync settings to Google Drive" }),
+    ).toBeNull();
+  });
+
+  it("prompts to re-authorize when a stored Drive token has no access token", async () => {
+    useDriveAuthEnabled.mockReturnValue(true);
+    useDriveAccessTokenAvailable.mockReturnValue(false);
+    const { rerender } = renderButton();
+
+    await act(async () => {
+      screen
+        .getByRole("button", { name: "Sync settings to Google Drive" })
+        .click();
+    });
+    expect(
+      await screen.findByText(/Google Drive access is unavailable/),
+    ).toBeTruthy();
+    await act(async () => {
+      screen.getByRole("button", { name: "Re-authorize Google Drive" }).click();
+    });
+    expect(enableGoogleDriveSettings).toHaveBeenCalledTimes(1);
+
+    useDriveAccessTokenAvailable.mockReturnValue(true);
+    rerender(
+      <ConfirmProvider>
+        <UnsavedSettingsSyncButton />
+      </ConfirmProvider>,
+    );
     expect(
       screen.queryByRole("button", { name: "Sync settings to Google Drive" }),
     ).toBeNull();

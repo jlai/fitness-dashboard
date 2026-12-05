@@ -56,6 +56,17 @@ interface CachedAccessToken {
 
 let currentHealthAccessToken: CachedAccessToken | null = null;
 let currentDriveAccessToken: CachedAccessToken | null = null;
+const driveAccessTokenAvailableAtom = atom(false);
+
+function setDriveAccessToken(token: CachedAccessToken | null) {
+  currentDriveAccessToken = token;
+  getDefaultStore().set(driveAccessTokenAvailableAtom, !!token);
+}
+
+/** Whether a Drive access token is available; updates on exchange or failure. */
+export function useDriveAccessTokenAvailable() {
+  return useAtomValue(driveAccessTokenAvailableAtom);
+}
 let sessionClaims: SessionClaims | null = null;
 let encryptedHealthRefreshToken: string | null = null;
 let encryptedDriveRefreshToken: string | null = null;
@@ -412,12 +423,12 @@ function cacheDriveAccessToken(response: TokenEndpointResponse) {
     return;
   }
 
-  currentDriveAccessToken = {
+  setDriveAccessToken({
     accessToken: response.accessToken,
     expiresAt: Number.isFinite(expiresInSeconds)
       ? Date.now() + expiresInSeconds * 1000
       : undefined,
-  };
+  });
 }
 
 function isCachedAccessTokenFresh(
@@ -527,7 +538,7 @@ export async function createSession(
   }
 
   currentHealthAccessToken = null;
-  currentDriveAccessToken = null;
+  setDriveAccessToken(null);
   setGrantedHealthScope(undefined);
   setGrantedDriveScope(undefined);
   saveSessionClaims({ sub: payload.sub, exp: payload.exp });
@@ -689,7 +700,7 @@ export function isLoggedIn() {
 
 function clearAllAuthTokens(clearStayLoggedInPreference = false) {
   currentHealthAccessToken = null;
-  currentDriveAccessToken = null;
+  setDriveAccessToken(null);
   sessionClaims = null;
   encryptedHealthRefreshToken = null;
   encryptedDriveRefreshToken = null;
@@ -719,7 +730,7 @@ export function clearEncryptedDriveAuth() {
   // scopes. Clearing scopes while the token still exists makes settingsStorageAtom
   // treat scopes as "unknown" and call getFreshDriveAccessToken().
   driveAuthGeneration += 1;
-  currentDriveAccessToken = null;
+  setDriveAccessToken(null);
   encryptedDriveRefreshToken = null;
 
   if (typeof localStorage !== "undefined") {
@@ -772,7 +783,7 @@ export const getFreshDriveAccessToken = singleAsync(async () => {
     return await requestDriveAccessToken();
   } catch (e) {
     logError("error while refreshing drive token", e);
-    currentDriveAccessToken = null;
+    setDriveAccessToken(null);
     throw e;
   }
 });
@@ -817,7 +828,7 @@ export async function forceTokenRefresh() {
 
 /** Always exchange the stored encrypted drive refresh token for a new access token. */
 export async function forceDriveTokenRefresh() {
-  currentDriveAccessToken = null;
+  setDriveAccessToken(null);
   return requestDriveAccessToken();
 }
 
