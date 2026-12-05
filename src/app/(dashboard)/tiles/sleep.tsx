@@ -17,6 +17,7 @@ import {
 } from "@/api/sleep/helpers";
 import SleepDetailsDialogContent from "@/components/sleep/sleep-details-dialog";
 import { DeleteSleepLogButton } from "@/components/sleep/delete-sleep-log-button";
+import { LogSourceInfoButton } from "@/components/log-source-info-button";
 
 import { useSelectedDay } from "../state";
 
@@ -130,18 +131,17 @@ function SleepTileDialogContent({
 }: {
   dataPoint: SleepDataPoint;
 } & Pick<RenderDialogContentProps, "close">) {
-  const sleep = getSleepFromDataPoint(dataPoint);
-
   return (
     <>
       <DialogTitle>
         <Stack direction="row" alignItems="center">
           Sleep
           <FlexSpacer />
+          <LogSourceInfoButton dataPoint={dataPoint} />
           <DeleteSleepLogButton dataPoint={dataPoint} onDeleted={close} />
         </Stack>
       </DialogTitle>
-      <SleepDetailsDialogContent sleep={sleep} />
+      <SleepDetailsDialogContent sleep={getSleepFromDataPoint(dataPoint)} />
     </>
   );
 }

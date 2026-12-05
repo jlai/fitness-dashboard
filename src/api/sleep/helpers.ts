@@ -43,6 +43,26 @@ export function getSleepMinutesAsleep(sleep: Sleep) {
   return Number(sleep.summary?.minutesAsleep ?? 0);
 }
 
+export function getSleepEfficiency(sleep: Sleep): number | undefined {
+  const minutesAsleep = Number(sleep.summary?.minutesAsleep ?? NaN);
+  const minutesInBed = Number(
+    sleep.summary?.minutesInSleepPeriod ??
+      (Date.parse(getSleepEndTime(sleep)) -
+        Date.parse(getSleepStartTime(sleep))) /
+        60_000,
+  );
+
+  if (
+    Number.isFinite(minutesAsleep) &&
+    Number.isFinite(minutesInBed) &&
+    minutesInBed > 0 &&
+    minutesAsleep >= 0 &&
+    minutesAsleep <= minutesInBed
+  ) {
+    return minutesAsleep / minutesInBed;
+  }
+}
+
 export function isMainSleep(sleep: Sleep) {
   return sleep.metadata?.mainSleep ?? false;
 }

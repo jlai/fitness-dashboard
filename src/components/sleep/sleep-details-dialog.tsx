@@ -1,8 +1,14 @@
 import {
   Alert,
+  Box,
   DialogContent,
   LinearProgress,
   Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableRow,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import dayjs from "dayjs";
@@ -11,6 +17,7 @@ import { useAtomValue } from "jotai";
 import type { Sleep } from "@generated/orval/fetch/google-health-api/models";
 
 import {
+  getSleepEfficiency,
   getSleepEndTime,
   getSleepMinutesAsleep,
   getSleepStartTime,
@@ -18,19 +25,37 @@ import {
 } from "@/api/sleep/helpers";
 import { formatMinutes } from "@/utils/duration-formats";
 import { DateFormats } from "@/utils/date-formats";
+import { NumberFormats } from "@/utils/number-formats";
 import { sleepDetailsAtom } from "@/storage/settings";
 
 import { Hypnogram } from "./hypnogram";
 import { SleepLevelSummaryChart } from "./sleep-levels-summary";
 import { useSleepMetrics } from "./sleep-metrics";
 
-interface SleepDetailsDialogContentProps {
-  sleep: Sleep;
+function SleepDetailsTable({ sleep }: { sleep: Sleep }) {
+  const efficiency = getSleepEfficiency(sleep);
+
+  return (
+    <Table size="small" aria-label="Sleep details" sx={{ width: "auto" }}>
+      <TableBody>
+        <TableRow>
+          <TableCell component="th" scope="row">
+            <Tooltip title="Time asleep / time in bed" describeChild>
+              <span tabIndex={0}>Sleep efficiency</span>
+            </Tooltip>
+          </TableCell>
+          <TableCell>
+            {efficiency === undefined
+              ? "Unavailable"
+              : NumberFormats.PERCENT_FRACTION_DIGITS_0.format(efficiency)}
+          </TableCell>
+        </TableRow>
+      </TableBody>
+    </Table>
+  );
 }
 
-export default function SleepDetailsDialogContent({
-  sleep,
-}: SleepDetailsDialogContentProps) {
+export default function SleepDetailsDialogContent({ sleep }: { sleep: Sleep }) {
   const startDay = dayjs(getSleepStartTime(sleep));
   const endDay = dayjs(getSleepEndTime(sleep));
   const hasLevels = hasStageData(sleep);
@@ -68,17 +93,22 @@ export default function SleepDetailsDialogContent({
             </Typography>
           </div>
           {(hasLevels || visibleSeries.length > 0) && (
-            <>
-              <div className="w-full mb-8">
-                <Hypnogram height={300} sleep={sleep} metrics={visibleSeries} />
-              </div>
-              {hasLevels && (
-                <div className="max-w-[400px] h-[200px]">
-                  <SleepLevelSummaryChart sleep={sleep} />
-                </div>
-              )}
-            </>
+            <div className="w-full mb-8">
+              <Hypnogram height={300} sleep={sleep} metrics={visibleSeries} />
+            </div>
           )}
+          <Stack
+            direction={{ xs: "column", md: "row" }}
+            gap={2}
+            alignItems="flex-start"
+          >
+            {hasLevels && (
+              <Box sx={{ width: "100%", maxWidth: 400, height: 200 }}>
+                <SleepLevelSummaryChart sleep={sleep} />
+              </Box>
+            )}
+            <SleepDetailsTable sleep={sleep} />
+          </Stack>
         </Stack>
       </DialogContent>
     </>

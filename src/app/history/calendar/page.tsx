@@ -63,6 +63,7 @@ import { calendarPageAtom, featureFlagsAtom } from "@/storage/settings";
 import { FEATURE_CALENDAR_DAY_VIEW } from "@/config/feature-flags";
 import { ResponsiveDialog } from "@/components/dialogs/responsive-dialog";
 import { DeleteSleepLogButton } from "@/components/sleep/delete-sleep-log-button";
+import { LogSourceInfoButton } from "@/components/log-source-info-button";
 
 const SleepDetailsDialogContent = lazy(
   () => import("@/components/sleep/sleep-details-dialog"),
@@ -119,6 +120,7 @@ function SleepEntry({ entry }: { entry: SleepDataPoint }) {
             title={`Sleep ending ${DateFormats.formatShortDateTime(end)}`}
             titleActions={
               <>
+                <LogSourceInfoButton dataPoint={entry} />
                 <DeleteSleepLogButton
                   dataPoint={entry}
                   onDeleted={popup.close}

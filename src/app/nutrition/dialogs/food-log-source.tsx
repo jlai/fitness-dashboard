@@ -4,48 +4,13 @@ import { DevicesWearables as WearableIcon } from "@material-symbols-svg/react/ic
 import dayjs from "dayjs";
 import { bindPopover, usePopupState } from "material-ui-popup-state/hooks";
 
-import { isDataPointFromThisApp } from "@/api/datapoints";
+import {
+  getAppName,
+  getLogSource,
+  type LogSource,
+} from "@/api/data-point-source";
 import { NutritionLogDataPoint } from "@/api/nutrition";
 import { GridView as AppIcon } from "@material-symbols-svg/react/icons/grid-view";
-import { WEBSITE_NAME } from "@/config";
-
-type LogSource = "app" | "google-health" | "third-party";
-
-function getLogSource(foodLog: NutritionLogDataPoint): LogSource {
-  if (isDataPointFromThisApp(foodLog)) {
-    return "app";
-  }
-  return foodLog.dataSource?.platform === "FITBIT"
-    ? "google-health"
-    : "third-party";
-}
-
-/** Known 3rd party Google OAuth client ids and their app names. */
-export const THIRD_PARTY_CLIENT_NAMES: Record<string, string> = {
-  "459251996933-kd0gke900dnof1tt22gkebch5u5q6i70.apps.googleusercontent.com":
-    "MyFitnessPal",
-};
-
-/** Known 3rd party Fitbit Web API client ids and their app names. */
-export const FITBIT_WEB_API_CLIENT_NAMES: Record<string, string> = {
-  "229HT3": "Cronometer (Fitbit API)",
-  "23PKGH": "Fitness Dashboard (Fitbit API)",
-  "228VC7": "MyFitnessPal (Fitbit API)",
-};
-
-function getAppName(foodLog: NutritionLogDataPoint): string {
-  const source = getLogSource(foodLog);
-  if (source === "app") return WEBSITE_NAME;
-  if (source === "google-health") return "Google Health";
-
-  const application = foodLog.dataSource?.application;
-  const appName =
-    (application?.googleWebClientId &&
-      THIRD_PARTY_CLIENT_NAMES[application.googleWebClientId]) ||
-    (application?.webClientId &&
-      FITBIT_WEB_API_CLIENT_NAMES[application.webClientId]);
-  return appName || "a 3rd party app";
-}
 
 function describeSource(foodLog: NutritionLogDataPoint): string {
   return `Logged from ${getAppName(foodLog)}`;

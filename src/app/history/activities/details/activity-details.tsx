@@ -44,6 +44,7 @@ import { formatDuration } from "@/utils/duration-formats";
 import { ACTIVITY_ICONS } from "@/config/common-ids";
 import { useMissingScopes } from "@/api/auth";
 import { MissingScopesAlert } from "@/components/require-scopes";
+import { LogSourceInfoButton } from "@/components/log-source-info-button";
 
 import {
   useFetchTcxAsString,
@@ -108,15 +109,18 @@ function ActivityOverview({
           </Typography>
         )}
         {calories && <Typography variant="h6">{calories} calories</Typography>}
-        <Button
-          disabled={!tcxDownloadUrl}
-          {...(tcxDownloadUrl
-            ? { href: tcxDownloadUrl, download: tcxFilename }
-            : {})}
-        >
-          <Download />
-          TCX
-        </Button>
+        <Stack direction="row" alignItems="center" gap={1}>
+          <LogSourceInfoButton dataPoint={dataPoint} />
+          <Button
+            disabled={!tcxDownloadUrl}
+            {...(tcxDownloadUrl
+              ? { href: tcxDownloadUrl, download: tcxFilename }
+              : {})}
+          >
+            <Download />
+            TCX
+          </Button>
+        </Stack>
       </HeaderBar>
     </Box>
   );

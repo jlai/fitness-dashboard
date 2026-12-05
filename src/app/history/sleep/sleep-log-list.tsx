@@ -24,6 +24,7 @@ import {
 import { SleepLevelMiniSummary } from "@/components/sleep/sleep-levels-mini";
 import { ResponsiveDialog } from "@/components/dialogs/responsive-dialog";
 import { DeleteSleepLogButton } from "@/components/sleep/delete-sleep-log-button";
+import { LogSourceInfoButton } from "@/components/log-source-info-button";
 
 const SleepDetailsDialogContent = lazy(
   () => import("@/components/sleep/sleep-details-dialog"),
@@ -100,6 +101,7 @@ function SleepLogRow({ logEntry: dataPoint }: { logEntry: SleepDataPoint }) {
             )}`}
             titleActions={
               <>
+                <LogSourceInfoButton dataPoint={dataPoint} />
                 <DeleteSleepLogButton
                   dataPoint={dataPoint}
                   onDeleted={popupState.close}
