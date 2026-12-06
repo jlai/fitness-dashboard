@@ -117,6 +117,46 @@ test.each([
   ).toBeTruthy();
 });
 
+test.each([
+  {
+    platform: "FITBIT",
+    application: { packageName: "com.google.fitbit" },
+    expected: "Google Health",
+  },
+  {
+    platform: "HEALTH_KIT",
+    application: { packageName: "com.whatever" },
+    expected: "HealthKit (com.whatever)",
+  },
+  {
+    platform: "HEALTH_CONNECT",
+    application: { packageName: "com.whatever" },
+    expected: "Health Connect (com.whatever)",
+  },
+  {
+    platform: "NEST",
+    expected: "Nest",
+  },
+  {
+    platform: "GOOGLE_WEB_API",
+    application: {
+      googleWebClientId:
+        "459251996933-kd0gke900dnof1tt22gkebch5u5q6i70.apps.googleusercontent.com",
+    },
+    expected: "MyFitnessPal",
+  },
+] as const)(
+  "shows $expected for $platform in the source popup",
+  async ({ platform, expected, ...metadata }) => {
+    renderSleepLogDialog({ dataSource: { platform, ...metadata } });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Log source" }));
+
+    const popup = within(screen.getByRole("dialog", { name: "Log source" }));
+    expect(popup.getByText(expected)).toBeTruthy();
+  },
+);
+
 test("deletes an owned sleep log after confirmation and closes on success", async () => {
   const name = "users/me/dataTypes/sleep/dataPoints/sleep-log-1";
   const deleteSleepLog = jest.mocked(healthUsersDataTypesDataPointsBatchDelete);
