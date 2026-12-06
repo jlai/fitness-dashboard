@@ -101,6 +101,22 @@ test("opens the source popup from the shared sleep log dialog", async () => {
   expect(popup.getByText("Fitbit Charge 6")).toBeTruthy();
 });
 
+test.each([
+  ["googleWebClientId", "unknown.apps.googleusercontent.com"],
+  ["webClientId", "ABC123"],
+])("shows an unknown app's %s in the source popup", async (field, clientId) => {
+  renderSleepLogDialog({
+    dataSource: { application: { [field]: clientId } },
+  });
+
+  fireEvent.click(await screen.findByRole("button", { name: "Log source" }));
+
+  const popup = within(screen.getByRole("dialog", { name: "Log source" }));
+  expect(
+    popup.getByText(`3rd party app (internal id: ${clientId})`),
+  ).toBeTruthy();
+});
+
 test("deletes an owned sleep log after confirmation and closes on success", async () => {
   const name = "users/me/dataTypes/sleep/dataPoints/sleep-log-1";
   const deleteSleepLog = jest.mocked(healthUsersDataTypesDataPointsBatchDelete);

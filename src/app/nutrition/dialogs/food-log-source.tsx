@@ -12,10 +12,6 @@ import {
 import { NutritionLogDataPoint } from "@/api/nutrition";
 import { GridView as AppIcon } from "@material-symbols-svg/react/icons/grid-view";
 
-function describeSource(foodLog: NutritionLogDataPoint): string {
-  return `Logged from ${getAppName(foodLog)}`;
-}
-
 function SourceIcon({ source }: { source: LogSource }) {
   switch (source) {
     case "app":
@@ -70,8 +66,12 @@ export function FoodLogSourceButton({
               {dayjs(startTime).format("dddd, MMMM D, YYYY [at] h:mm A")}
             </Typography>
           )}
-          <Typography variant="body2" color="text.secondary">
-            {describeSource(foodLog)}
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ overflowWrap: "anywhere" }}
+          >
+            Logged from {getAppName(foodLog)}
           </Typography>
         </div>
       </Popover>
