@@ -1,15 +1,13 @@
 "use client";
 
-import { SleepDetailsSettings } from "@/components/sleep/sleep-details-settings";
-
 import { ButtonBase, IconButton, Menu, MenuItem } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import { SettingsFill as SettingsIcon } from "@material-symbols-svg/react/icons/settings";
 import dayjs, { Dayjs } from "dayjs";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAtom, useAtomValue } from "jotai";
-import { bindDialog, usePopupState } from "material-ui-popup-state/hooks";
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { usePopupState } from "material-ui-popup-state/hooks";
+import { Suspense, useState, type ReactNode } from "react";
 import { Bedtime as BedtimeIcon } from "@material-symbols-svg/react/icons/bedtime";
 import { DirectionsRun } from "@material-symbols-svg/react/icons/directions-run";
 import {
@@ -61,13 +59,7 @@ import { DateFormats } from "@/utils/date-formats";
 import { formatMinutes } from "@/utils/duration-formats";
 import { calendarPageAtom, featureFlagsAtom } from "@/storage/settings";
 import { FEATURE_CALENDAR_DAY_VIEW } from "@/config/feature-flags";
-import { ResponsiveDialog } from "@/components/dialogs/responsive-dialog";
-import { DeleteSleepLogButton } from "@/components/sleep/delete-sleep-log-button";
-import { LogSourceInfoButton } from "@/components/log-source-info-button";
-
-const SleepDetailsDialogContent = lazy(
-  () => import("@/components/sleep/sleep-details-dialog"),
-);
+import { SleepLogDialog } from "@/components/sleep/sleep-log-dialog";
 
 import {
   activityStart,
@@ -114,26 +106,12 @@ function SleepEntry({ entry }: { entry: SleepDataPoint }) {
         </Typography>
       </button>
       {popup.isOpen && (
-        <Suspense>
-          <ResponsiveDialog
-            {...bindDialog(popup)}
-            title={`Sleep ending ${DateFormats.formatShortDateTime(end)}`}
-            titleActions={
-              <>
-                <LogSourceInfoButton dataPoint={entry} />
-                <DeleteSleepLogButton
-                  dataPoint={entry}
-                  onDeleted={popup.close}
-                />
-                <SleepDetailsSettings />
-              </>
-            }
-            fullWidth
-            fullScreenPreferenceId="sleep"
-          >
-            <SleepDetailsDialogContent sleep={entry.sleep} />
-          </ResponsiveDialog>
-        </Suspense>
+        <SleepLogDialog
+          dataPoint={entry}
+          endTime={end}
+          open
+          onClose={popup.close}
+        />
       )}
     </Box>
   );

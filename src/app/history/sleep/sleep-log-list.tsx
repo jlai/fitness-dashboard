@@ -1,12 +1,6 @@
-import { SleepDetailsSettings } from "@/components/sleep/sleep-details-settings";
 import { TableCell, TableRow } from "@mui/material";
 import dayjs, { Dayjs } from "dayjs";
-import {
-  bindDialog,
-  bindTrigger,
-  usePopupState,
-} from "material-ui-popup-state/hooks";
-import { lazy, Suspense } from "react";
+import { bindTrigger, usePopupState } from "material-ui-popup-state/hooks";
 
 import { DateFormats } from "@/utils/date-formats";
 import NumericStat from "@/components/numeric-stat";
@@ -22,13 +16,7 @@ import {
   hasStageData,
 } from "@/api/sleep/helpers";
 import { SleepLevelMiniSummary } from "@/components/sleep/sleep-levels-mini";
-import { ResponsiveDialog } from "@/components/dialogs/responsive-dialog";
-import { DeleteSleepLogButton } from "@/components/sleep/delete-sleep-log-button";
-import { LogSourceInfoButton } from "@/components/log-source-info-button";
-
-const SleepDetailsDialogContent = lazy(
-  () => import("@/components/sleep/sleep-details-dialog"),
-);
+import { SleepLogDialog } from "@/components/sleep/sleep-log-dialog";
 
 function SleepDuration({ minutesAsleep }: { minutesAsleep: number }) {
   const hours = Math.floor(minutesAsleep / 60);
@@ -93,28 +81,12 @@ function SleepLogRow({ logEntry: dataPoint }: { logEntry: SleepDataPoint }) {
       </TableCell>
 
       {popupState.isOpen && (
-        <Suspense>
-          <ResponsiveDialog
-            {...bindDialog(popupState)}
-            title={`Sleep ending ${DateFormats.formatShortDateTime(
-              dayjs(endTime),
-            )}`}
-            titleActions={
-              <>
-                <LogSourceInfoButton dataPoint={dataPoint} />
-                <DeleteSleepLogButton
-                  dataPoint={dataPoint}
-                  onDeleted={popupState.close}
-                />
-                <SleepDetailsSettings />
-              </>
-            }
-            fullWidth
-            fullScreenPreferenceId="sleep"
-          >
-            <SleepDetailsDialogContent sleep={sleep} />
-          </ResponsiveDialog>
-        </Suspense>
+        <SleepLogDialog
+          dataPoint={dataPoint}
+          endTime={dayjs(endTime)}
+          open
+          onClose={popupState.close}
+        />
       )}
     </TableRow>
   );

@@ -1,8 +1,23 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { Dialog, DialogTitle } from "@mui/material";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import dayjs from "dayjs";
+import { ConfirmProvider } from "material-ui-confirm";
 
-import { LogSourceInfoButton } from "@/components/log-source-info-button";
+import { healthUsersDataTypesDataPointsBatchDelete } from "../../generated/orval/fetch/google-health-api/users/users";
+import type { SleepDataPoint } from "@/api/sleep/helpers";
 import SleepDetailsDialogContent from "@/components/sleep/sleep-details-dialog";
+import { SleepLogDialog } from "@/components/sleep/sleep-log-dialog";
+import { GOOGLE_OAUTH_CLIENT_ID } from "@/config";
+
+jest.mock("../../generated/orval/fetch/google-health-api/users/users", () => ({
+  healthUsersDataTypesDataPointsBatchDelete: jest.fn(),
+}));
 
 jest.mock("@/components/sleep/sleep-metrics", () => ({
   useSleepMetrics: () => ({ loading: false, failed: false, series: [] }),
@@ -37,28 +52,85 @@ test("shows efficiency even when a sleep log has no stages", async () => {
   );
 });
 
-test("opens the source popup from a dialog header", () => {
+function renderSleepLogDialog(
+  log: Pick<SleepDataPoint, "name" | "dataSource">,
+) {
+  const onClose = jest.fn();
   render(
-    <Dialog open aria-label="Sleep">
-      <DialogTitle>
-        Sleep
-        <LogSourceInfoButton
+    <QueryClientProvider client={new QueryClient()}>
+      <ConfirmProvider>
+        <SleepLogDialog
+          open
+          onClose={onClose}
+          endTime={dayjs("2026-12-02T08:00:00Z")}
           dataPoint={{
-            dataSource: {
-              platform: "FITBIT_WEB_API",
-              application: { webClientId: "229HT3" },
-              device: { displayName: "Fitbit Charge 6" },
+            ...log,
+            sleep: {
+              interval: {
+                startTime: "2026-12-02T00:00:00Z",
+                endTime: "2026-12-02T08:00:00Z",
+              },
             },
           }}
         />
-      </DialogTitle>
-    </Dialog>,
+      </ConfirmProvider>
+    </QueryClientProvider>,
   );
+  return onClose;
+}
 
+test("opens the source popup from the shared sleep log dialog", async () => {
+  const onClose = renderSleepLogDialog({
+    dataSource: {
+      platform: "FITBIT_WEB_API",
+      application: { webClientId: "229HT3" },
+      device: { displayName: "Fitbit Charge 6" },
+    },
+  });
+
+  const sourceButton = await screen.findByRole("button", {
+    name: "Log source",
+  });
+  fireEvent.click(screen.getByRole("button", { name: "close" }));
+  expect(onClose).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole("dialog", { name: "Log source" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Log source" }));
+  fireEvent.click(sourceButton);
 
   const popup = within(screen.getByRole("dialog", { name: "Log source" }));
   expect(popup.getByText("Cronometer (Fitbit API)")).toBeTruthy();
   expect(popup.getByText("Fitbit Charge 6")).toBeTruthy();
+});
+
+test("deletes an owned sleep log after confirmation and closes on success", async () => {
+  const name = "users/me/dataTypes/sleep/dataPoints/sleep-log-1";
+  const deleteSleepLog = jest.mocked(healthUsersDataTypesDataPointsBatchDelete);
+  const response =
+    Promise.withResolvers<Awaited<ReturnType<typeof deleteSleepLog>>>();
+  deleteSleepLog.mockReturnValueOnce(response.promise);
+  const onClose = renderSleepLogDialog({
+    name,
+    dataSource: { application: { googleWebClientId: GOOGLE_OAUTH_CLIENT_ID } },
+  });
+
+  fireEvent.click(await screen.findByRole("button", { name: "delete" }));
+  const confirmation = within(
+    await screen.findByRole("dialog", { name: "Delete sleep log?" }),
+  );
+  expect(deleteSleepLog).not.toHaveBeenCalled();
+  expect(onClose).not.toHaveBeenCalled();
+
+  fireEvent.click(confirmation.getByRole("button", { name: "Delete" }));
+  await waitFor(() =>
+    expect(deleteSleepLog).toHaveBeenCalledWith("me", "sleep", {
+      names: [name],
+    }),
+  );
+  expect(onClose).not.toHaveBeenCalled();
+
+  response.resolve({
+    data: { done: true },
+    status: 200,
+    headers: new Headers(),
+  });
+  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
 });
