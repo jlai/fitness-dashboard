@@ -95,7 +95,7 @@ function ActivityOverview({
         <Typography variant="h6">{activityName}</Typography>
         <div className="flex-1"></div>
         <Typography variant="h6">{formatDuration(duration)}</Typography>
-        {distance && (
+        {!!distance && (
           <Typography variant="h6">
             {NumberFormats.FRACTION_DIGITS_1.format(
               localizedKilometers(distance),
@@ -103,12 +103,14 @@ function ActivityOverview({
             {localizedKilometersName}
           </Typography>
         )}
-        {averageHeartRate && (
+        {!!averageHeartRate && (
           <Typography variant="h6">
             {NumberFormats.FRACTION_DIGITS_0.format(averageHeartRate)} bpm
           </Typography>
         )}
-        {calories && <Typography variant="h6">{calories} calories</Typography>}
+        {!!calories && (
+          <Typography variant="h6">{calories} calories</Typography>
+        )}
         <Stack direction="row" alignItems="center" gap={1}>
           <LogSourceInfoButton dataPoint={dataPoint} />
           <Button

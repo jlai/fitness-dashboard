@@ -180,7 +180,7 @@ export function ActivityTcxCharts({
           />
         </section>
       )}
-      {(hasTrackedHeartRate || averageHeartRate) && (
+      {(hasTrackedHeartRate || !!averageHeartRate) && (
         <section>
           <Typography variant="h5">Heart rate</Typography>
           <HeartRateChart data={heartIntraday} dateDomain={dateDomain} />

@@ -129,7 +129,7 @@ function ActivityLogSummary({ dataPoint }: { dataPoint: ExerciseDataPoint }) {
             w > 1 ? (
               <>
                 <>{calories} Cal</>
-                {distance && (
+                {!!distance && (
                   <>
                     {" "}
                     &bull;{" "}
@@ -139,7 +139,7 @@ function ActivityLogSummary({ dataPoint }: { dataPoint: ExerciseDataPoint }) {
                     {localizedKilometersName}
                   </>
                 )}
-                {!distance && steps && (
+                {!distance && !!steps && (
                   <>
                     {" "}
                     &bull; {NumberFormats.FRACTION_DIGITS_0.format(steps)} steps
