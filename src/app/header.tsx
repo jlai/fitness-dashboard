@@ -30,10 +30,12 @@ function NavLink({
   href,
   icon,
   children,
+  label,
 }: {
   href: string;
   icon?: React.ReactNode;
-  children: string;
+  children: React.ReactNode;
+  label?: string;
 }) {
   const pathname = usePathname();
   const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -44,7 +46,9 @@ function NavLink({
       component={NextLink}
       href={href}
       underline="none"
-      aria-label={children}
+      aria-label={
+        label ?? (typeof children === "string" ? children : undefined)
+      }
       aria-current={active ? "page" : undefined}
     >
       {icon && <div className="md:hidden">{icon}</div>}
