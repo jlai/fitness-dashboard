@@ -10,6 +10,8 @@ import { TimeSeriesDatum, useTimeSeriesQuery } from "./data";
 import { useAggregation } from "./aggregation";
 import { useTimeSeriesChartConfig } from "./context";
 
+import { CARDIO_COLOR, FAT_BURN_COLOR, PEAK_COLOR } from "@/config/heart-rate";
+
 type ActiveZoneMinutesDatum = TimeSeriesDatum & {
   value: {
     fatBurnActiveZoneMinutes: number;
@@ -25,7 +27,7 @@ const AZM_SERIES_CONFIGS: Array<ChartSeriesConfig<ActiveZoneMinutesDatum>> = [
     yAccessor: (d) => d.value.fatBurnActiveZoneMinutes,
     numberFormat: NumberFormats.FRACTION_DIGITS_0.format,
     unit: "mins",
-    color: "#f5e12f",
+    color: FAT_BURN_COLOR,
   },
   {
     id: "cardio",
@@ -33,7 +35,7 @@ const AZM_SERIES_CONFIGS: Array<ChartSeriesConfig<ActiveZoneMinutesDatum>> = [
     yAccessor: (d) => d.value.cardioActiveZoneMinutes,
     numberFormat: NumberFormats.FRACTION_DIGITS_0.format,
     unit: "mins",
-    color: "#f59f2f",
+    color: CARDIO_COLOR,
   },
   {
     id: "peak",
@@ -41,7 +43,7 @@ const AZM_SERIES_CONFIGS: Array<ChartSeriesConfig<ActiveZoneMinutesDatum>> = [
     yAccessor: (d) => d.value.peakActiveZoneMinutes,
     numberFormat: NumberFormats.FRACTION_DIGITS_0.format,
     unit: "mins",
-    color: "#f5492f",
+    color: PEAK_COLOR,
   },
 ];
 
