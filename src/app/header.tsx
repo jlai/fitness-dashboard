@@ -4,6 +4,7 @@ import { AppBar, Container, Chip, Link } from "@mui/material";
 import { Poppins } from "next/font/google";
 import React from "react";
 import NextLink from "next/link";
+import { usePathname } from "next/navigation";
 import {
   Restaurant as FoodIcon,
   Dashboard as DashboardIcon,
@@ -32,14 +33,19 @@ function NavLink({
 }: {
   href: string;
   icon?: React.ReactNode;
-  children: React.ReactNode;
+  children: string;
 }) {
+  const pathname = usePathname();
+  const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+
   return (
     <Link
       className="menu-link flex flex-col gap-x-2 items-center justify-items-center"
       component={NextLink}
       href={href}
       underline="none"
+      aria-label={children}
+      aria-current={active ? "page" : undefined}
     >
       {icon && <div className="md:hidden">{icon}</div>}
       <div className="hidden md:inline">{children}</div>
