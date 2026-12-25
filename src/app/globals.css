@@ -47,6 +47,11 @@ body {
   border-radius: 24px;
 }
 
+.menu-link[aria-current="page"] {
+  background-color: rgba(114, 114, 114, 0.14);
+  border-radius: 24px;
+}
+
 /* Appearance settings (see src/app/appearance.tsx). */
 /* Fixed layer so that image filters never affect the page content or layout. */
 body.has-background-image::before {

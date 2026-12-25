@@ -6,6 +6,8 @@ import { ChartSeriesConfig, singleSeriesConfig } from "./series-config";
 import { SimpleLineChart, StackedBarChart } from "./mui-renderer";
 import { useAggregation } from "./aggregation";
 
+import { CARDIO_COLOR, FAT_BURN_COLOR, PEAK_COLOR } from "@/config/heart-rate";
+
 type HeartDatum = TimeSeriesDatum & {
   value: HeartTimeSeriesValue;
 };
@@ -56,7 +58,7 @@ const HEART_RATE_ZONES_SERIES_CONFIGS: Array<
     yAccessor: (d) => d.fatBurnZoneMinutes,
     numberFormat: FRACTION_DIGITS_0.format,
     unit: "mins",
-    color: "#f5e12f",
+    color: FAT_BURN_COLOR,
   },
   {
     id: "cardio",
@@ -64,7 +66,7 @@ const HEART_RATE_ZONES_SERIES_CONFIGS: Array<
     yAccessor: (d) => d.cardioZoneMinutes,
     numberFormat: FRACTION_DIGITS_0.format,
     unit: "mins",
-    color: "#f59f2f",
+    color: CARDIO_COLOR,
   },
   {
     id: "peak",
@@ -72,7 +74,7 @@ const HEART_RATE_ZONES_SERIES_CONFIGS: Array<
     yAccessor: (d) => d.peakZoneMinutes,
     numberFormat: FRACTION_DIGITS_0.format,
     unit: "mins",
-    color: "#f5492f",
+    color: PEAK_COLOR,
   },
 ];
 
