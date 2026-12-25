@@ -58,7 +58,7 @@
     "d3-scale": "^4.0.2",
     "dayjs": "^1.11.11",
     "dompurify": "^3.4.16",
-    "es-toolkit": "^1.16.0",
+    "es-toolkit": "^1.53.1",
     "gridstack": "^13.3.0",
     "husky": "^9.1.4",
     "immer": "^10.1.1",
