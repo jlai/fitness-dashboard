@@ -42,7 +42,7 @@ export function FoodLogSourceButton({
       >
         <IconButton
           size="small"
-          className="text-slate-500"
+          className="text-muted"
           title={
             startTime
               ? `Logged by ${getAppName(foodLog)} at ${dayjs(startTime).format("h:mm A")}`

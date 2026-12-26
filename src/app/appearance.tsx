@@ -141,7 +141,7 @@ export function AppearanceEffect() {
       // show through.
       documentElement.style.setProperty(
         "--app-bar-background",
-        mode === "dark" ? "#121212" : "#ffffff",
+        "var(--mui-palette-background-paper)",
       );
       documentElement.style.setProperty(
         "--app-content-background",

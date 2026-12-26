@@ -83,11 +83,9 @@ function ActivityOverview({
   return (
     <Box
       sx={{
-        bgcolor: (theme) =>
-          theme.palette.mode === "dark" ? "transparent" : "#f1f5f9",
+        bgcolor: "action.hover",
         borderBottom: 2,
-        borderColor: (theme) =>
-          theme.palette.mode === "dark" ? "#1e293b" : "#e2e8f0",
+        borderColor: "divider",
       }}
     >
       <HeaderBar marginBlock={1} marginInline={2}>

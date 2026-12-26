@@ -102,11 +102,9 @@ function FoodOptionDisplay({
         <span>
           {option.name} {option.brand && <span>({option.brand})</span>}
         </span>
-        <span className="text-slate-500 text-opacity-80 ms-2 text-xs">
-          {option.calories} cal
-        </span>
+        <span className="text-muted ms-2 text-xs">{option.calories} cal</span>
       </div>
-      <div className="text-slate-500 flex flex-row md:gap-x-2 items-center">
+      <div className="text-muted flex flex-row md:gap-x-2 items-center">
         <ServingSizeWarning food={option} />
         {option.favorite && (
           <ShrinkingChip label="Favorite" icon={<FavoriteIcon />} />

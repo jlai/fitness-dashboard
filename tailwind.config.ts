@@ -8,6 +8,28 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      colors: {
+        // brand and status
+        primary: "rgb(var(--mui-palette-primary-mainChannel) / <alpha-value>)",
+        secondary:
+          "rgb(var(--mui-palette-secondary-mainChannel) / <alpha-value>)",
+        success: "rgb(var(--mui-palette-success-mainChannel) / <alpha-value>)",
+        warning: "rgb(var(--mui-palette-warning-mainChannel) / <alpha-value>)",
+        error: "rgb(var(--mui-palette-error-mainChannel) / <alpha-value>)",
+        info: "rgb(var(--mui-palette-info-mainChannel) / <alpha-value>)",
+
+        // text
+        content: "var(--mui-palette-text-primary)",
+        muted: "var(--mui-palette-text-secondary)",
+        disabled: "var(--mui-palette-text-disabled)",
+
+        // surfaces and lines
+        page: "var(--mui-palette-background-default)",
+        paper: "var(--mui-palette-background-paper)",
+        divider: "var(--mui-palette-divider)",
+        hover: "var(--mui-palette-action-hover)",
+        selected: "var(--mui-palette-action-selected)",
+      },
       backgroundImage: {
         "gradient-radial": "radial-gradient(var(--tw-gradient-stops))",
         "gradient-conic":

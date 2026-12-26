@@ -290,7 +290,7 @@ function FoodRow({
                     <WarningAmberIcon />
                   </IconButton>
                 )}
-                <IconButton onClick={onClickRemove}>
+                <IconButton aria-label="Remove food" onClick={onClickRemove}>
                   <DeleteIcon />
                 </IconButton>
               </Toolbar>

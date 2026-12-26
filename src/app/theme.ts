@@ -10,6 +10,7 @@ export const mainFont = Open_Sans({
 
 export function buildTheme(mode: "light" | "dark") {
   return createTheme({
+    cssVariables: true,
     palette: {
       mode,
     },

@@ -18,7 +18,7 @@ export const roboto = Roboto({ weight: ["400", "500"], subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "Dashboard",
-  description: "Dashboard for Fitbit data",
+  description: "Dashboard for FitBit and Google Health data",
 };
 
 export default async function RootPageLayout({

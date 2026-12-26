@@ -183,7 +183,7 @@ function FoodLogRow({ foodLog }: { foodLog: NutritionLogDataPoint }) {
             >
               <IconButton
                 size="small"
-                className="text-slate-500"
+                className="text-muted"
                 title={canEditServing ? "Edit serving" : undefined}
                 disabled={!canEditServing}
                 onClick={editPopupState.open}
@@ -193,7 +193,7 @@ function FoodLogRow({ foodLog }: { foodLog: NutritionLogDataPoint }) {
             </span>
             <IconButton
               size="small"
-              className="text-slate-500"
+              className="text-muted"
               title="Nutrition facts"
               onClick={(event) => {
                 if (nutritionPopupState.isOpen) {

@@ -173,9 +173,9 @@ function WeightLogCard({
                 (
                 <Typography variant="h6" component="span" className="me-2">
                   {weight > previousWeight ? (
-                    <ArrowDropUp className="mx-0 text-slate-500" />
+                    <ArrowDropUp className="mx-0 text-muted" />
                   ) : (
-                    <ArrowDropDown className="mx-0 text-slate-500" />
+                    <ArrowDropDown className="mx-0 text-muted" />
                   )}
                   {NumberFormats.FRACTION_DIGITS_1.format(
                     Math.abs(weight - previousWeight),

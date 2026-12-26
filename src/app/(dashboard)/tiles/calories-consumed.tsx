@@ -17,7 +17,7 @@ export function CaloriesConsumedTileContent() {
     <div className="size-full max-h-full p-4">
       <div className="size-full flex flex-col justify-center">
         <div className="flex flex-col flex-1 min-h-0 min-w-0 place-content-center items-center">
-          <ScaleIcon className="size-3/4 [color:#5f6368]" />
+          <ScaleIcon className="size-3/4 text-muted" />
         </div>
         <div className="flex flex-col items-center text-center">
           <NumericStat

@@ -89,11 +89,8 @@ export default function Header() {
         position="static"
         sx={{
           boxShadow: 0,
-          // Follows the MUI color mode (which may differ from the OS setting)
-          bgcolor: (theme) =>
-            theme.palette.mode === "dark" ? "#121212" : "#fcfcff",
-          color: (theme) =>
-            theme.palette.mode === "dark" ? "inherit" : "rgb(107 114 128)",
+          bgcolor: "background.paper",
+          color: "text.secondary",
           paddingBlock: 2,
         }}
         className="app-header"

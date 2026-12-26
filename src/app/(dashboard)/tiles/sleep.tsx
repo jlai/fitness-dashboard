@@ -87,7 +87,7 @@ export function SleepTileContent() {
           <Image
             src={sleepIconUrl}
             alt=""
-            className="w-full h-full text-slate-200"
+            className="w-full h-full text-muted"
           />
         </div>
         <div>

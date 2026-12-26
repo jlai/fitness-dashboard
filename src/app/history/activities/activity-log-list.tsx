@@ -66,7 +66,7 @@ function ActivityLogRow({
           <div className="flex flex-row items-center gap-x-2">
             <div>{DateFormats.formatShortDateTime(dayjs(startTime))}</div>
             {isPossiblyTracked(dataPoint) && (
-              <LaunchIcon className="text-slate-500" />
+              <LaunchIcon className="text-muted" />
             )}
           </div>
         </a>
